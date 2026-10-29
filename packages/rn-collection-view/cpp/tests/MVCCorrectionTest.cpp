@@ -1,13 +1,17 @@
 /**
  * MVCCorrectionTest.cpp — Unit tests for MVC (maintainVisibleContentPosition) correction.
  *
+ * Case matrix: cpp/tests/LIST_LAYOUT_SPEC.md (Cat 8, related Cat 21)
+ * Catalog:     cpp/tests/TEST_CATALOG.md
+ * Manual QA:   example/screens/comparison/VLIST_MANUAL_TESTS.md (prepend + MVC procedures)
+ *
  * Tests the three-method protocol:
  *   snapshotAnchor() / snapshotAnchorIfNeeded() → computeCorrection()
  *
  * And the _correctionConsumed flag that prevents re-arming during animated scrollTo.
  */
 
-#include "TestRunner.h"
+#include <gtest/gtest.h>
 #include "LayoutCache.h"
 
 using namespace rncv;

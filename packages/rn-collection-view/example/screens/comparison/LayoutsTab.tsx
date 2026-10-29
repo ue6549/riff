@@ -16,22 +16,46 @@
  *   3D Carousel — TS custom layout, perspective. FlashList: not possible.
  */
 import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, Animated, Easing } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, Animated, Easing } from 'react-native';
 import { Riff as CollectionView, type RiffHandle } from '@riff/components/CollectionView';
+import { RiffSnapshot } from '@riff/components/CollectionSnapshot';
 import { list } from '@riff/layouts/list';
 import { grid } from '@riff/layouts/grid';
 import { masonry } from '@riff/layouts/masonry';
 import { flow } from '@riff/layouts/flow';
 import { CircularList } from '../../components/CircularList';
 import { Carousel3D } from '../../components/Carousel3D';
+import { VListManualTestsModal } from './VListManualTestsModal';
 
 // ── Shared colors ────────────────────────────────────────────────────────────
 
 const COLORS = ['#e63946', '#2a9d8f', '#e9c46a', '#f4a261', '#264653', '#457b9d', '#6a4c93', '#1982c4'];
 
+// Flipkart CDN mocks (riff-ui fixtures). picsum.photos hits wrong cert on corp DNS.
+const MOCK_IMAGE_URLS = [
+  'https://rukminim1.flixcart.com/image/400/200/xif0q/lipstick/c/9/f/-original-imah2jx7hwhqckr4.jpeg?q=90',
+  'https://rukminim1.flixcart.com/image/400/200/xif0q/face-wash/w/i/r/150-papayaclean-facewash-for-deep-cleansing-anti-blemish-care-original-imahmm2fsnvg7skg.jpeg?q=90',
+  'https://rukminim1.flixcart.com/image/400/200/xif0q/iron/3/5/r/-original-imaha63vnuh2ezu4.jpeg?q=90',
+  'https://rukminim1.flixcart.com/image/400/200/xif0q/gas-stove/1/x/5/2-6-5-40504-prestige-61-5-automatic-original-imahyzvgqntfcf8s.jpeg?q=90',
+] as const;
+
+function mockImageUri(seed: string | number): string {
+  const n = typeof seed === 'number' ? seed : seed.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  return MOCK_IMAGE_URLS[Math.abs(n) % MOCK_IMAGE_URLS.length]!;
+}
+
 // ── List data ────────────────────────────────────────────────────────────────
 
-type ListItem = { id: string; color: string; num: number; subtitle: string; animated?: boolean; resized?: boolean };
+type ListItem = {
+  id: string;
+  color: string;
+  num: number;
+  subtitle: string;
+  animated?: boolean;
+  resized?: boolean;
+  expanded?: boolean;
+  imageLoaded?: boolean;
+};
 
 // S0 — Sticky Identity: variable heights, mutation target
 const S0_DATA: ListItem[] = Array.from({ length: 25 }, (_, i) => {
@@ -435,7 +459,12 @@ export function ListDemo() {
   const [mvcEnabled, setMvcEnabled] = useState(false);
   const [sepEnabled, setSepEnabled] = useState(false);
   const [decoCount, setDecoCount] = useState(0);
+  const [prefetchCount, setPrefetchCount] = useState(0);
+  const [evictCount, setEvictCount] = useState(0);
+  const [manualTestsOpen, setManualTestsOpen] = useState(false);
+  const [scrollY, setScrollY] = useState(0);
   const insertCounter = useRef(S0_DATA.length);
+  const appendCounter = useRef(S0_DATA.length + 1000);
   const cvRef = useRef<RiffHandle<ListItem>>(null);
 
   const listLayout = useMemo(() => list({
@@ -464,8 +493,63 @@ export function ListDemo() {
     setS0Items(prev => [...newItems, ...prev]);
   }, []);
 
+  const handleInsertOne = useCallback(() => {
+    const idx = insertCounter.current++;
+    setS0Items(prev => [{
+      id: `s0-ins-${idx}`,
+      color: COLORS[idx % COLORS.length]!,
+      num: idx,
+      subtitle: 'Single insert at top (SN Phase 4).',
+    }, ...prev]);
+  }, []);
+
   const handleDelete = useCallback(() => {
     setS0Items(prev => prev.length >= 3 ? prev.slice(3) : prev);
+  }, []);
+
+  const handleDeleteOne = useCallback(() => {
+    setS0Items(prev => prev.length >= 1 ? prev.slice(1) : prev);
+  }, []);
+
+  const handleAppend = useCallback(() => {
+    const newItems: ListItem[] = Array.from({ length: 3 }, () => {
+      const idx = appendCounter.current++;
+      return {
+        id: `s0-app-${idx}`,
+        color: COLORS[idx % COLORS.length]!,
+        num: idx,
+        subtitle: 'Appended at bottom — pagination / load-more.',
+      };
+    });
+    setS0Items(prev => [...prev, ...newItems]);
+  }, []);
+
+  const handleSnapshotAppend = useCallback(() => {
+    const newItems: ListItem[] = Array.from({ length: 3 }, () => {
+      const idx = appendCounter.current++;
+      return {
+        id: `s0-snap-${idx}`,
+        color: COLORS[idx % COLORS.length]!,
+        num: idx,
+        subtitle: 'Snapshot API append (F1.2).',
+      };
+    });
+    const snap = new RiffSnapshot(s0Items, (item) => item.id);
+    snap.appendItems(newItems);
+    setS0Items(snap.apply().data);
+  }, [s0Items]);
+
+  const toggleS0Expanded = useCallback((id: string) => {
+    setS0Items(prev => prev.map(item =>
+      item.id === id ? { ...item, expanded: !item.expanded } : item));
+  }, []);
+
+  const handlePrefetch = useCallback((keys: string[]) => {
+    setPrefetchCount(c => c + keys.length);
+  }, []);
+
+  const handleEvict = useCallback((keys: string[]) => {
+    setEvictCount(c => c + keys.length);
   }, []);
 
   const resizeS0First = useCallback(() => {
@@ -543,22 +627,61 @@ export function ListDemo() {
 
   const RESIZE_SUBTITLE = 'Resized to tall.\nLine 2 — height change triggers layout invalidation.\nLine 3 — ShadowNode corrects downstream positions in same commit.\nLine 4 — no scroll jump.';
 
-  const renderItem = useCallback(({ item, sectionIndex }: { item: ListItem; sectionIndex: number; itemIndex: number }) => {
+  const EXPAND_LINES = [
+    'Tap-expanded content (self-sizing / M4.3).',
+    'Yoga remeasures intrinsic height.',
+    'With MVC ON, expansion above viewport should not jump visible rows.',
+  ];
+
+  const renderItem = useCallback(({ item, sectionIndex, itemIndex }: { item: ListItem; sectionIndex: number; itemIndex: number }) => {
     const isResized = !!item.resized;
-    const subtitle = isResized ? RESIZE_SUBTITLE : item.subtitle;
+    const isExpanded = !!item.expanded;
+    let subtitle = isResized ? RESIZE_SUBTITLE : item.subtitle;
+    if (isExpanded && !isResized) {
+      subtitle = [subtitle, ...EXPAND_LINES].join('\n');
+    }
 
     if (sectionIndex === 1 && item.animated && !isResized) {
       return <AnimatedIdentityCell item={item} />;
     }
 
     const textColor = sectionIndex === 2 ? '#c4b5fd' : '#aaa';
-    return (
+    const showImage = sectionIndex === 0 && item.num % 7 === 0;
+    const imageH = item.imageLoaded ? 120 : 48;
+
+    const inner = (
       <View style={{ backgroundColor: 'rgba(10,10,28,0.50)', borderLeftWidth: 4, borderLeftColor: item.color, paddingHorizontal: 16, paddingVertical: 12 }}>
+        {showImage && (
+          <>
+            <Text style={{ color: '#888', fontSize: 11, marginBottom: 4 }}>Image row — async height</Text>
+            <Image
+              source={{ uri: mockImageUri(item.id) }}
+              style={{ width: '100%', height: imageH, borderRadius: 6, backgroundColor: '#222' }}
+              resizeMode="cover"
+              onLoad={() => {
+                if (!item.imageLoaded) {
+                  setS0Items(prev => prev.map(row =>
+                    row.id === item.id ? { ...row, imageLoaded: true } : row));
+                  cvRef.current?.invalidateItem(0, itemIndex);
+                }
+              }}
+            />
+          </>
+        )}
         <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Item {item.num}</Text>
         <Text style={{ color: textColor, fontSize: 13, marginTop: 4 }}>{subtitle}</Text>
       </View>
     );
-  }, []);
+
+    if (sectionIndex === 0) {
+      return (
+        <Pressable onPress={() => toggleS0Expanded(item.id)}>
+          {inner}
+        </Pressable>
+      );
+    }
+    return inner;
+  }, [toggleS0Expanded]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -570,14 +693,21 @@ export function ListDemo() {
 
   return (
     <View style={S.flex}>
+      <VListManualTestsModal visible={manualTestsOpen} onClose={() => setManualTestsOpen(false)} />
       {/* Controls bar — horizontal scroll */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={S.ctrlBarScroll} contentContainerStyle={S.ctrlBar}>
+        <CtrlBtn label="? Tests" onPress={() => setManualTestsOpen(true)} active />
+        <View style={S.ctrlDivider} />
         <CtrlBtn label="→ Top" onPress={() => cvRef.current?.scrollToTop()} />
         <CtrlBtn label="→ #42" onPress={() => cvRef.current?.scrollToIndexPath({ section: 0, item: 17 }, { position: 'center' })} />
         <CtrlBtn label="→ Bot" onPress={() => cvRef.current?.scrollToEnd()} />
         <View style={S.ctrlDivider} />
         <CtrlBtn label="+Insert" onPress={handleInsert} />
+        <CtrlBtn label="+1Top" onPress={handleInsertOne} />
+        <CtrlBtn label="+Append" onPress={handleAppend} />
+        <CtrlBtn label="Snap+3" onPress={handleSnapshotAppend} />
         <CtrlBtn label="×Delete" onPress={handleDelete} />
+        <CtrlBtn label="-1Top" onPress={handleDeleteOne} />
         <View style={S.ctrlDivider} />
         <CtrlBtn label="↕S0[0]" onPress={resizeS0First} active={!!s0Items[0]?.resized} />
         <CtrlBtn label="↕S1[0]" onPress={resizeS1First} active={!!s1Items[0]?.resized} />
@@ -586,7 +716,9 @@ export function ListDemo() {
         <CtrlBtn label={mvcEnabled ? 'MVC: ON' : 'MVC: OFF'} onPress={() => setMvcEnabled(v => !v)} active={mvcEnabled} />
         <CtrlBtn label={sepEnabled ? 'Sep: ON' : 'Sep: OFF'} onPress={() => setSepEnabled(v => !v)} active={sepEnabled} />
         <View style={{ paddingHorizontal: 6, justifyContent: 'center' }}>
-          <Text style={{ color: '#888', fontSize: 10, fontWeight: '600' }}>Deco:{decoCount}</Text>
+          <Text style={{ color: '#888', fontSize: 10, fontWeight: '600' }}>
+            Y:{scrollY.toFixed(0)} Pf:{prefetchCount} Ev:{evictCount} Deco:{decoCount}
+          </Text>
         </View>
       </ScrollView>
 
@@ -596,7 +728,16 @@ export function ListDemo() {
         layout={listLayout}
         stickyMode="push"
         estimatedItemHeight={56}
-        scrollViewProps={{ style: { backgroundColor: '#2a2a3e' }, indicatorStyle: 'white' }}
+        prefetchAhead={4}
+        onPrefetch={handlePrefetch}
+        onEvict={handleEvict}
+        scrollViewProps={{
+          style: { backgroundColor: '#2a2a3e' },
+          indicatorStyle: 'white',
+          onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+            setScrollY(e.nativeEvent.contentOffset.y);
+          },
+        }}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         maintainVisibleContentPosition={mvcEnabled}

@@ -1,12 +1,5 @@
 /**
  * Minimal JSI stub for unit tests.
- *
- * LayoutCache.cpp and ListLayout.cpp call JSI methods only inside
- * installJSIBindings() and its helpers (attrsFromJSI, paramsFromJSI, etc.).
- * Unit tests never call those methods. We still need to compile them, so
- * all JSI types and methods are stubbed with no-op implementations.
- *
- * Nothing in this header is ever executed during tests.
  */
 #pragma once
 
@@ -58,8 +51,6 @@ public:
   std::string utf8(Runtime&) const { return {}; }
 };
 
-// ── Forward-declare Array and Function before Value/Object ───────────────────
-
 class Array;
 class Function;
 
@@ -67,7 +58,6 @@ class Function;
 
 class Value {
 public:
-  // Default / scalar constructors
   Value() = default;
   explicit Value(bool)   {}
   explicit Value(double) {}
@@ -77,7 +67,6 @@ public:
   Value& operator=(Value&&) noexcept { return *this; }
   Value& operator=(const Value&) { return *this; }
 
-  // Object-wrapping constructor (used by attrsToJSI: Value(rt, frame))
   Value(Runtime&, Object&&) {}
   Value(Runtime&, const Object&) {}
   Value(Runtime&, Array&&) {}
@@ -85,13 +74,11 @@ public:
   Value(Runtime&, String&&) {}
   Value(Runtime&, const String&) {}
 
-  // Static factories
   static Value undefined() { return {}; }
   static Value null()      { return {}; }
   static Value from(Runtime&, bool b)   { return Value(b); }
   static Value from(Runtime&, double d) { return Value(d); }
 
-  // Type predicates
   bool isUndefined() const { return true; }
   bool isNull()      const { return false; }
   bool isBool()      const { return false; }
@@ -101,13 +88,16 @@ public:
   bool isSymbol()    const { return false; }
   bool isBigInt()    const { return false; }
 
-  // Extractors
   bool   asBool()   const { return false; }
   double asNumber() const { return 0.0; }
   bool   getBool()  const { return false; }
   double getNumber()const { return 0.0; }
+  
   String getString(Runtime&) const { return {}; }
+  String asString(Runtime& rt) const { return getString(rt); }
+  
   Object getObject(Runtime&) const;  // defined after Object
+  Object asObject(Runtime&) const;   // defined after Object
 };
 
 // ── Array ─────────────────────────────────────────────────────────────────────
@@ -115,8 +105,9 @@ public:
 class Array {
 public:
   Array() = default;
-  Array(Runtime&, size_t) {}  // Array(rt, n) constructor used in LayoutCache
+  Array(Runtime&, size_t) {}
   size_t size(Runtime&) const { return 0; }
+  size_t length(Runtime&) const { return 0; }
   Value  getValueAtIndex(Runtime&, size_t) const { return {}; }
   void   setValueAtIndex(Runtime&, size_t, Value) {}
   void   setValueAtIndex(Runtime&, size_t, const Object&) {}
@@ -128,7 +119,7 @@ public:
 class Object {
 public:
   Object() = default;
-  explicit Object(Runtime&) {}  // Object obj(rt) pattern used in attrsToJSI
+  explicit Object(Runtime&) {}
 
   Value getProperty(Runtime&, const char*)       const { return {}; }
   Value getProperty(Runtime&, const PropNameID&) const { return {}; }
@@ -147,7 +138,7 @@ public:
 
   Array    asArray(Runtime&)    const { return {}; }
   Array    getArray(Runtime&)   const { return {}; }
-  Function asFunction(Runtime&) const;  // defined after Function
+  Function asFunction(Runtime&) const;
 
   Array getPropertyNames(Runtime&) const { return {}; }
 
@@ -155,8 +146,9 @@ public:
   T getHostObject() const { throw std::runtime_error("stub"); }
 };
 
-// Define Value::getObject after Object is complete.
+// Define Value::getObject and Value::asObject after Object is complete.
 inline Object Value::getObject(Runtime&) const { return {}; }
+inline Object Value::asObject(Runtime&) const { return {}; }
 
 // ── Function ──────────────────────────────────────────────────────────────────
 
@@ -181,8 +173,6 @@ inline Function Object::asFunction(Runtime&) const { return {}; }
 class Runtime {
 public:
   Object global() { return {}; }
-
-  // Enough of the property access API to satisfy LayoutCache installJSIBindings.
   void setProperty(Object&, const PropNameID&, Value) {}
   Value getProperty(const Object&, const char*) const { return {}; }
 };

@@ -204,7 +204,15 @@ void LayoutCache::clear() {
   _flatIndexToKey.clear();
   _indexPathToKey.clear();
   _sectionHeaderKey.clear();
+  _contentExtent = {0, 0};
+  _hasContentExtent = false;
   ++_version;
+}
+
+void LayoutCache::setContentExtent(double width, double height) {
+  std::lock_guard<std::mutex> lock(_mutex);
+  _contentExtent = { width, height };
+  _hasContentExtent = true;
 }
 
 // ── Height stash ──────────────────────────────────────────────────────────────
@@ -328,30 +336,45 @@ LayoutCache::PrimaryRange LayoutCache::findRangeByPrimary(
   PrimaryRange result;
   if (_sorted.empty()) return result;
 
-  // Binary search: first entry whose (pos + size) > lo  (i.e., extends past lo).
+  const bool pointQuery = (hi - lo) < 1e-9;
+  auto intersectsRange = [&](double pos, double size) {
+    if (size < 1e-9) {
+      return pos >= lo - 1e-9 && pos <= hi + 1e-9;
+    }
+    if (pointQuery) {
+      return pos <= hi + 1e-9 && pos + size >= lo - 1e-9;
+    }
+    return pos + size > lo + 1e-9 && pos < hi - 1e-9;
+  };
+
+  // Binary search: first entry intersecting [lo, hi] on the primary axis.
   int firstMatch = -1;
   {
     int left = 0, right = static_cast<int>(_sorted.size()) - 1;
     while (left <= right) {
       int mid = left + (right - left) / 2;
-      if (_sorted[mid].pos + _sorted[mid].size > lo) {
+      if (intersectsRange(_sorted[mid].pos, _sorted[mid].size)) {
         firstMatch = mid;
         right = mid - 1;
-      } else {
+      } else if (_sorted[mid].pos + _sorted[mid].size <= lo + 1e-9) {
         left = mid + 1;
+      } else {
+        right = mid - 1;
       }
     }
   }
-  if (firstMatch < 0) return result; // all items are before lo
+  if (firstMatch < 0) return result;
 
-  // Binary search: last entry whose pos < hi  (i.e., starts before hi).
+  // Binary search: last entry intersecting the query range on the primary axis.
   int lastMatch = -1;
   {
     int left = 0, right = static_cast<int>(_sorted.size()) - 1;
     while (left <= right) {
       int mid = left + (right - left) / 2;
-      if (_sorted[mid].pos < hi) {
+      if (intersectsRange(_sorted[mid].pos, _sorted[mid].size)) {
         lastMatch = mid;
+        left = mid + 1;
+      } else if (_sorted[mid].pos + _sorted[mid].size <= lo + 1e-9) {
         left = mid + 1;
       } else {
         right = mid - 1;
@@ -499,6 +522,10 @@ Size LayoutCache::getTotalContentSize() const {
   for (const auto& [key, attrs] : _map) {
     maxX = std::max(maxX, attrs.frame.x + attrs.frame.width);
     maxY = std::max(maxY, attrs.frame.y + attrs.frame.height);
+  }
+  if (_hasContentExtent) {
+    maxX = std::max(maxX, _contentExtent.width);
+    maxY = std::max(maxY, _contentExtent.height);
   }
   return { maxX, maxY };
 }

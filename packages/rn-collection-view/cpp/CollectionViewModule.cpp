@@ -1,5 +1,7 @@
 #include "CollectionViewModule.h"
 
+#include "ScrollAlignment.h"
+
 #include <chrono>
 #include <cstdio>
 #include <limits>
@@ -111,6 +113,13 @@ void invokeScrollHandler(int32_t cacheId, double x, double y, bool animated); //
 // Core scroll-to-key logic shared by scrollToKey, scrollToIndexPath, scrollToSection.
 // Looks up attrs by key, computes target primary-axis offset (accounting for sticky
 // supplementary pin sizes derived from the cache), clamps, and invokes the handler.
+static rncv::ScrollAlignPosition scrollAlignPositionFromString(const std::string& position) {
+  if (position == "center") return rncv::ScrollAlignPosition::Center;
+  if (position == "end" || position == "bottom") return rncv::ScrollAlignPosition::Bottom;
+  if (position == "nearest") return rncv::ScrollAlignPosition::Nearest;
+  return rncv::ScrollAlignPosition::Top; // "start", "top", default
+}
+
 static void doScrollToKey(
     const std::shared_ptr<rncv::LayoutCache>& cache,
     int32_t cacheId,
@@ -120,48 +129,20 @@ static void doScrollToKey(
     const std::string& position,
     double curScroll, bool animated) {
 
-  auto attrsOpt = cache->getAttributes(key);
-  if (!attrsOpt.has_value()) return;
-  const auto& attrs = attrsOpt.value();
+  rncv::ScrollTargetRequest req;
+  req.key         = key;
+  req.horizontal  = isHoriz;
+  req.viewportW   = vpW;
+  req.viewportH   = vpH;
+  req.leadPin     = leadPin;
+  req.trailPin    = trailPin;
+  req.position    = scrollAlignPositionFromString(position);
+  req.curScroll   = curScroll;
 
-  double leadSz = 0.0, trailSz = 0.0;
-  if (leadPin || trailPin) {
-    const auto colon = key.find(':');
-    if (colon != std::string::npos) {
-      const std::string pfx = key.substr(0, colon + 1);
-      if (leadPin) {
-        auto h = cache->getAttributes(pfx + "header");
-        if (h) leadSz = isHoriz ? h->frame.width : h->frame.height;
-      }
-      if (trailPin) {
-        auto f = cache->getAttributes(pfx + "footer");
-        if (f) trailSz = isHoriz ? f->frame.width : f->frame.height;
-      }
-    }
-  }
+  auto targetOpt = rncv::computeScrollTargetPrimary(*cache, req);
+  if (!targetOpt.has_value()) return;
 
-  const double primary = isHoriz ? attrs.frame.x : attrs.frame.y;
-  const double dim     = isHoriz ? attrs.frame.width : attrs.frame.height;
-  const double vp      = isHoriz ? vpW : vpH;
-
-  double target;
-  if (position == "start" || position == "top") {
-    target = primary - leadSz;
-  } else if (position == "end" || position == "bottom") {
-    target = primary - (vp - trailSz) + dim;
-  } else if (position == "center") {
-    target = primary - leadSz - ((vp - leadSz - trailSz) - dim) / 2.0;
-  } else { // "nearest"
-    const double visLead  = curScroll + leadSz;
-    const double visTrail = curScroll + vp - trailSz;
-    if (primary >= visLead && primary + dim <= visTrail) return; // already visible
-    target = (primary < visLead) ? (primary - leadSz) : (primary - (vp - trailSz) + dim);
-  }
-
-  auto sz = cache->getTotalContentSize();
-  const double maxP = std::max(0.0, (isHoriz ? sz.width : sz.height) - vp);
-  target = std::max(0.0, std::min(target, maxP));
-
+  const double target = *targetOpt;
   invokeScrollHandler(cacheId, isHoriz ? target : 0.0, isHoriz ? 0.0 : target, animated);
 }
 
