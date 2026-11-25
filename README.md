@@ -1,29 +1,50 @@
 # Riff
 
-Riff is a list and collection view for React Native New Architecture that runs its layout engine in C++, inside Fabric's ShadowNode. Each section gets its own independent layout — vertical masonry, horizontal carousel, 3D arc, hex tiling, or a plain list — all in one scroll container with shared infrastructure. Designed as a drop-in for FlashList on RN 0.80+ New Architecture, with 2× lower CPU, 2× less memory, and layout capabilities that a single-layout recycled list cannot produce.
+Riff is a list and collection view library for React Native's New Architecture (Fabric). Its layout engine is written in C++ and runs inside Fabric's ShadowNode layout pass. Each section can have its own independent layout (list, grid, masonry, flow, horizontal carousels, or a scroll-driven custom layout) inside one scroll container that shares one layout cache, one windowing budget and one slot pool. The React component is exported as `Riff`.
 
-> **Not on npm yet.** Riff is undergoing final testing and review before public release. In the meantime you can use it directly:
->
-> **Via git** — add to `package.json`:
-> ```json
-> "dependencies": {
->   "@riff/collection-view": "git+ssh://git@github.com/ue6549/riff.git#main"
-> }
-> ```
-> **Via local publish** — clone the repo, run `yarn build` inside `packages/rn-collection-view`, then link with `yarn add ../path/to/riff/packages/rn-collection-view` or use `yalc`.
->
-> The npm package will be published once integration testing is complete. Watch this repo for the release.
+> **Status: pre-release (v0.1.0), iOS only.** The package is not published to npm (`package.json` has `"private": true`). No CI exists, one C++ test is known-red, and scrolling, gesture and device behaviour is verified only manually. See [validation status](docs/engineering/validation.md). Performance figures in this README are historical measurements from one device and have **not** been reproduced at the current revision.
+
+## Support envelope
+
+| | |
+|---|---|
+| React Native | `>=0.83.0`, New Architecture (Fabric) only |
+| React | `>=19.2.0` |
+| iOS | 15.1 or later (`Riff.podspec`); pod builds C++20 |
+| Android | **Not implemented.** No `android/` directory exists (`package.json` still lists it in `files`, tracked as DD-10) |
+| JS engine | Hermes is the configured engine in the example app; no test evidence in the repository shows it as tested |
+
+Source of the envelope: [`docs/engineering/constraints.md`](docs/engineering/constraints.md) #6.
+
+## Where to go next
+
+| I want to | Read |
+|---|---|
+| Try Riff | [Getting started](#getting-started) |
+| Understand the architecture (evidence-labelled) | [`docs/architecture/INDEX.md`](docs/architecture/INDEX.md): HLD, vertical-list LLD, claims ledger, findings, open questions |
+| Know the rules a change must respect | [`docs/engineering/constraints.md`](docs/engineering/constraints.md) |
+| Follow or review coding standards (proposed; index plus per-language documents under `docs/engineering/standards/`) | [`docs/engineering/conventions.md`](docs/engineering/conventions.md), [`docs/engineering/policy-decisions.md`](docs/engineering/policy-decisions.md) |
+| Run tests and see what is known-red | [`docs/engineering/validation.md`](docs/engineering/validation.md) |
+| See planned and in-flight work | [`docs/BACKLOG.md`](docs/BACKLOG.md) (canonical: IDs, priorities, statuses) |
+| Work as a coding agent | [`AGENTS.md`](AGENTS.md) |
+| Known stale comments and doc errors | [`docs/engineering/doc-debt.md`](docs/engineering/doc-debt.md) |
+| Historical material | [`docs/wip/`](docs/wip/README.md) (requires validation) and [`docs/archive/`](docs/archive/README.md) (historical, not current) |
+
+The sections below are a narrative overview for users. Where they differ from the architecture knowledge base, the KB
+(which cites source spans) is the reference; where a statement conflicts with the source, the source wins.
 
 ---
 
 ## Why Riff
+
+> Design intent and mechanisms. Comparisons with FlashList come from the historical bench described under [Performance](#performance) and are not reproduced at the current revision.
 
 ### 1. One Riff is the whole page — per-section independent layouts
 
 A homepage with a hero banner, a horizontal product carousel, a 2-column grid, a masonry, a full-width editorial strip, and a vertically-scrolling recommendations feed: in Riff this is one `CollectionView`, one scroll container, one set of infrastructure. Using `layout={compositional([...])}`, each section declares its own layout type and scroll direction. The next section can be a completely different layout. There is no nesting of list components, no per-section separate recycling pool, no per-section layout engine instance. All sections share one LayoutCache, one SlotManager, one ShadowNode — adding a new section type to a page costs nothing in infrastructure.
 
 ``` tsx
-<CollectionView
+<Riff
   layout={compositional([
     { range: 0,       layout: list() },           // hero + editorial strip
     { range: [1, 2],  layout: grid({ columns: 2 }) },
@@ -41,7 +62,7 @@ This is Riff's equivalent of `UICollectionViewCompositionalLayout` — describe 
 
 Riff's layout engine runs in C++, inside Fabric's ShadowNode layout pass. During scroll, all position computation, spatial querying, and render-range calculation happens in C++ before any result reaches JS. JS receives a small JSI result object — scalar range bounds (`renderFirst/Last`, `visibleFirst/Last`, `cacheVersion`) plus a flat double array of frames for the rendered range (4 floats per item) — no `LayoutAttribute` struct copies, no per-item bridge crossings. React reconciliation fires only when the render window boundary moves or content size changes; on steady-state scroll through a fully-measured list, JS executes fewer than 10 operations per frame.
 
-In our test bench (dummy e-commerce-like widgets, ~40 React nodes per card, iPhone 15 Pro), both Riff and FlashList achieve ~100% JS idle during scroll. The difference shows in CPU usage (2× lower for Riff) and memory (2× lower) — not raw FPS. The CPU gap comes from less React work per frame: no reconciliation on stable scroll, no per-item JS layout math.
+In our test bench (dummy e-commerce-like widgets, ~40 React nodes per card, iPhone 15 Pro), both Riff and FlashList achieve ~100% JS idle during scroll. In that historical bench the difference showed in CPU usage (about 2× lower for Riff) and memory (about 2× lower), not raw FPS. The CPU gap comes from less React work per frame: no reconciliation on stable scroll, no per-item JS layout math.
 
 ### 3. Scroll-driven per-frame layout engine — 3D carousels, radial arcs, parallax
 
@@ -62,7 +83,7 @@ When an item re-enters the render range while still bound on its **active** slot
 
 **First paint:** `initialNumToRender` (default 10) controls how many items are mounted before the viewport size is known. Set it to the minimum needed to fill the visible screen — typically 3–5 items — to get the first paint on screen as fast as possible. Once the container reports its size, the full windowed range takes over.
 
-In our test bench, Riff's React tree at any given moment during scroll has an average of 14 active components on a homepage page (bench data). Keeping the tree O(window size) is the root cause of Riff's 2× memory advantage.
+In the historical bench, Riff's React tree during scroll averaged 14 active components on the homepage page (unreproduced). Keeping the tree O(window size) is the mechanism proposed as the cause of the memory difference.
 
 ### 5. React-level identity within the pool
 
@@ -101,7 +122,7 @@ Insert at index 50 in a 1000-item list: C++ `invalidateFrom(50)` recomputes only
 
 When a cell changes height via a local `setState` (expand/collapse, image load resolving), call `ref.current.invalidateItem(section, index)` alongside the state update. Riff re-renders the *entire window* so Fabric re-measures every mounted cell, including the one that changed; then `applyMeasurements` records the new Yoga height and `invalidateFrom(i)` in C++ reflows only items from index `i` onward. FlashList requires an `extraData` change which re-renders the full list.
 
-> **API truthfulness note:** today the `section` and `index` arguments to `invalidateItem` are accepted but unused — the call bumps an internal render-gen counter that invalidates the whole window, and the `i` passed to C++ `invalidateFrom` is determined by `applyMeasurements`, not by the caller. The user-visible behaviour is correct (only the tail reflows), but the API would be more honestly named `invalidateWindow()`. A future revision may either rename it or implement actual targeted invalidation; the call site stays the same.
+> **API truthfulness note:** today the `section` and `index` arguments to `invalidateItem` are accepted but unused — the call bumps an internal render-gen counter that invalidates the whole window, and the `i` passed to C++ `invalidateFrom` is determined by `applyMeasurements`, not by the caller. Whether a resized cell is then re-measured, and only the tail reflows, is not established ([constraint #3](docs/engineering/constraints.md), `CF-031`); `invalidateItem` is `@unstable`, and `extraData` is the documented reliable path. The API would be more honestly named `invalidateWindow()`. A future revision may either rename it or implement actual targeted invalidation; the call site stays the same.
 
 ### 10. Height correction without visible jump
 
@@ -126,6 +147,8 @@ When `invalidateItem` is called while the user is not actively scrolling, Riff d
 ---
 
 ## Performance
+
+> **Historical results, not reproduced.** Recorded on one device (iPhone 15 Pro, Low Power Mode) on RN 0.83.4 with a bench app. The FlashList version is not recorded, the environment is not captured in this repository ([B5.5](docs/BACKLOG.md)), and none of these numbers has been re-measured at the current revision. Do not quote them as current facts. Methodology and reproduction work: backlog B5.2b. Original archive: [`docs/archive/BENCHMARKS.md`](docs/archive/BENCHMARKS.md).
 
 ### Test setup
 
@@ -262,7 +285,7 @@ Riff's C++ layer runs inside Fabric's ShadowNode on the UI thread. It owns:
 - **Mutation reflow** — `invalidateFrom(i)` recomputes positions from index `i` to the last item. Insert/delete/move/resize trigger this path. Only the tail of the list is recomputed.
 - **MVC** — when items above the viewport change size or count, the C++ layer computes the required offset delta and writes it into `CollectionViewState` alongside the new positions.
 - **Content size** — the ShadowNode synthesises the scroll container's content size from the layout engine output after every correction cycle.
-- **Per-instance cache isolation** — each `CollectionView` instance owns an isolated LayoutCache ID; no global state is shared between two lists on screen simultaneously.
+- **Per-instance cache isolation** — each `Riff` instance owns an isolated LayoutCache ID; no global state is shared between two lists on screen simultaneously.
 - **Child identity** — `CollectionViewState.childTags` carries Fabric shadow-node tags for all positioned children. Native view builds a `tag → UIView*` map and positions by identity, not index order, preventing Fabric's "last index" reconciler optimisation from mis-assigning frames.
 
 ### Built-in layouts
@@ -506,7 +529,7 @@ Before tracing through the flows, here are the key objects — what each one is,
 
 | Entity | Layer | Role |
 |---|---|---|
-| `CollectionView` | JS / React | React component. Maintains render window, drives data→slot mapping via SlotManager, calls C++ via JSI on scroll. |
+| `Riff` (`CollectionView.tsx`) | JS / React | React component. Maintains render window, drives data→slot mapping via SlotManager, calls C++ via JSI on scroll. |
 | `SlotManager` | JS | Maps `keyExtractor` keys to stable React slot keys while slots are active. Manages the per-type LIFO pool of idle Fibers. Returning items: Case A (still bound on the active map), Case B (pool rebind), or Case C (new mount). |
 | `NativeCollectionViewModule` | C++ / JSI | The JS-callable surface of the C++ layer. Every LayoutCache operation JS needs — `processScroll`, `invalidateFrom`, `scrollTo*`, cache lifecycle — is exposed here as a direct C++ function call. |
 | `LayoutCache` | C++ | Central position store. One `LayoutAttributes` entry per item (frame, alpha, `CATransform3D`, zIndex, sizingState). Every write increments a version counter. Read by ShadowNode, written by layout engines. |
@@ -776,7 +799,7 @@ Common uses: product carousel strip, story tray, horizontal editorial rail.
 
 ```tsx
 // Standalone H-list
-<CollectionView
+<Riff
   data={products}
   keyExtractor={(p) => p.id}
   renderItem={({ item }) => <ProductCard product={item} />}
@@ -847,7 +870,7 @@ Common uses: two-row product shelf, swipeable category tiles, dual-row chip grid
 
 ```tsx
 // Standalone H-grid
-<CollectionView
+<Riff
   data={products}
   keyExtractor={(p) => p.id}
   renderItem={({ item }) => <ProductCard product={item} />}
@@ -1018,7 +1041,7 @@ This is a planned milestone. The C++ extension path (implement a `LayoutEngine` 
 
 ## Roadmap
 
-Riff is a pre-release project. The core scroll path, all five built-in layouts, windowing, slot pool, MVC, height correction, and the `snapshot/apply` mutation API are production-ready on iOS. The items below are the planned next milestones.
+Riff is a pre-release project (v0.1.0, iOS only). The core scroll path, the five built-in layouts, windowing, slot pool, MVC, height correction and the `snapshot/apply` mutation API are implemented; none is declared production-ready: no CI exists, one C++ test is known-red and device behaviour is verified only manually ([validation status](docs/engineering/validation.md)). Planned work and priorities are tracked in [`docs/BACKLOG.md`](docs/BACKLOG.md), not here. The items below are directional and not commitments.
 
 ### Near-term
 
@@ -1034,7 +1057,7 @@ Riff is a pre-release project. The core scroll path, all five built-in layouts, 
 
 ### Platform
 
-**Android** — the LayoutCache and layout engine protocol are pure C++ with no platform dependencies. The platform-specific surface is six hook points (ShadowNode layout, state delivery, view lifecycle, scroll delegate, view flattening boundaries, JSI bindings). The Android equivalents of these hooks exist in the New Architecture stack; the port is a mapping exercise.
+**Android (not started; no `android/` directory)** — the LayoutCache and layout engine protocol are pure C++ with no platform dependencies. The platform-specific surface is six hook points (ShadowNode layout, state delivery, view lifecycle, scroll delegate, view flattening boundaries, JSI bindings). The Android equivalents of these hooks exist in the New Architecture stack; the port is a mapping exercise.
 
 **Web / React Native Web** — the JS windowing model, SlotManager, layout engines, and mutation API are all pure TS with no platform dependencies. A web target replaces the C++ layer with TS layout engines, UIScrollView with a `div overflow:scroll`, Yoga with `ResizeObserver`, and frame assignment with `position:absolute` + CSS transforms. The component API (`layout=`, `sections=`, `renderItem`, `snapshot/apply`) stays identical, so cell content written for native works in RNW without changes.
 
@@ -1068,33 +1091,38 @@ Serialize the LayoutCache to JSON (or FlatBuffers) so a re-opened list restores 
 
 ## Getting started
 
-> **Pre-release.** Riff is not yet published to npm. The install path below reflects the intended public API. If you are evaluating or contributing, clone the repo and link the package via workspace or direct path.
+> **Pre-release.** Riff is not published to npm (`package.json`: name `riff`, version `0.1.0`, `private: true`). The supported way to use it today is the in-repo example app. Consuming the package from another project (git, `yalc`, workspace link) is **untested** here; if you try it, expect to wire the pod and codegen yourself.
 
 ### Requirements
 
-- React Native **0.80 or later**, New Architecture enabled
-- iOS **15.1** minimum deployment target
-- Hermes engine (required for JSI)
+- React Native **0.83.0 or later** (New Architecture only) and React **19.2.0 or later**
+- iOS **15.1** minimum deployment target; Xcode with a C++20-capable toolchain
+- Node `>=20.19.4` is declared by the example (`example/package.json`); `.nvmrc` says `20.19.0` (inconsistent, `DD-13`)
+- Hermes is the configured engine in the example app
 
-### Install
+### Run the example app
 
 ```bash
-# once published:
-yarn add @riff/collection-view
-cd ios && pod install
+cd packages/rn-collection-view
+yarn install                      # installs the library and the example workspace
+cd example
+yarn pods                         # bundle exec pod install (needs Ruby/Bundler)
+yarn start                        # Metro on port 8082 (the Xcode scheme sets RCT_METRO_PORT=8082)
+# open ios/CollectionViewExample.xcworkspace in Xcode and run
 ```
 
-After `pod install`, a clean Xcode build is required (`Cmd+Shift+K`). If you add or remove C++ source files, re-run `pod install` — CMake only discovers new files during the pod install step.
+These commands come from the package scripts (`example/package.json`); the iOS build and run was not re-executed when this README was refreshed ([validation status](docs/engineering/validation.md)). After `pod install`, do a clean Xcode build (`Cmd+Shift+K`). If you add or remove C++ source files, re-run `pod install`: CMake discovers new files only then. If behaviour is unexpected, restart Metro with `yarn start --reset-cache`.
 
-### Basic usage — flat list
+### Basic usage: flat list
+
+The component export is `Riff`; layout factories are exported from the package entry (`src/index.ts`). The import specifier below is the package name (`riff`); inside the example app the same modules are imported through the `@riff/*` alias.
 
 ```tsx
-import { CollectionView } from '@riff/collection-view';
-import { list } from '@riff/layouts/list';
+import { Riff, list } from 'riff';
 
 export function ProductFeed({ items }: { items: Product[] }) {
   return (
-    <CollectionView
+    <Riff
       data={items}
       keyExtractor={(item) => item.id}
       renderItem={({ item }) => <ProductCard product={item} />}
@@ -1105,12 +1133,13 @@ export function ProductFeed({ items }: { items: Product[] }) {
 }
 ```
 
+`estimatedItemHeight` is an estimate: Yoga measures the real size ([constraint #1](docs/engineering/constraints.md)).
+
 ### Multi-section page
 
 ```tsx
-import { CollectionView } from '@riff/collection-view';
-import { compositional } from '@riff/layouts/compositional';
-import { list, grid, masonry } from '@riff/layouts';
+import { Riff, list, grid, masonry, compositional } from 'riff';
+import type { RiffSection } from 'riff';
 
 const layout = compositional([
   { range: 0,      layout: list() },                              // hero banner
@@ -1123,7 +1152,7 @@ const layout = compositional([
 
 export function HomePage({ sections }: { sections: RiffSection<any>[] }) {
   return (
-    <CollectionView
+    <Riff
       sections={sections}
       keyExtractor={(item) => item.id}
       renderItem={renderItem}
@@ -1136,10 +1165,12 @@ export function HomePage({ sections }: { sections: RiffSection<any>[] }) {
 }
 ```
 
+`maintainVisibleContentPosition` is opt-in. Its omitted/`false` semantics are being made consistent (backlog B1.15); until then see [`constraints.md`](docs/engineering/constraints.md) and KB entry `KB-053` before relying on it.
+
 ### Mutations
 
 ```tsx
-const ref = useRef<RiffHandle<Product>>(null);
+const ref = useRef<RiffHandle<Product>>(null);      // pass as ref={ref} to <Riff>
 
 // Append new items (e.g. pagination)
 const loadMore = async () => {
@@ -1159,30 +1190,44 @@ const deleteItem = (id: string) => {
 
 ### Cell resize
 
-```tsx
-const ref = useRef<RiffHandle<Comment>>(null);
+A height change from a cell's local state needs an explicit signal. `extraData` is the documented reliable path: changing it re-renders the visible cells so Fabric re-measures them.
 
-const CommentCard = ({ item, section, index }) => {
+```tsx
+const [resizeVersion, setResizeVersion] = useState(0);
+
+const CommentCard = ({ item }: { item: Comment }) => {
   const [expanded, setExpanded] = useState(false);
   return (
     <Pressable onPress={() => {
       setExpanded(e => !e);
-      ref.current?.invalidateItem(section, index);  // tell Riff to re-measure
+      setResizeVersion(v => v + 1);          // signals Riff through extraData below
     }}>
       <CommentBody text={item.text} expanded={expanded} />
     </Pressable>
   );
 };
+
+<Riff extraData={resizeVersion} /* … */ />
 ```
+
+`ref.current.invalidateItem(section, index)` exists but is `@unstable`: it ignores its arguments and re-renders the whole window (backlog B3.5, `constraints.md` #3).
+
+Item-local state is **not** reset when Riff recycles a cell for another item; see "Consumer item state under recycling" in [`constraints.md`](docs/engineering/constraints.md).
+
+### Tests and development
+
+Commands, current results and the known-red baseline are in [`docs/engineering/validation.md`](docs/engineering/validation.md). In short, from `packages/rn-collection-view/`: `yarn typecheck` passes; `yarn test:cpp` runs 112 C++ tests (111 pass, one known red); `yarn lint` is broken (no ESLint config for `src/`); example Jest and example typecheck fail. Contribution rules for people and agents: [`AGENTS.md`](AGENTS.md) and [`docs/engineering/conventions.md`](docs/engineering/conventions.md).
 
 ### Debug logging
 
-```ts
-// In CollectionView.tsx (dev only):
-const RNCV_DEBUG_LOGS = true;        // general layout logs
-const RNCV_LAYOUT_DEBUG_LOGS = true; // per-frame layout trace
+All debug logging is off in normal operation. To enable it (development only; re-silence before committing):
 
-// Native (set in Xcode scheme environment variables):
-// RNCV_ENABLE_NATIVE_LOGS = 1
-// RNCV_ENABLE_STICKY_TRACE = 1
+```ts
+// In packages/rn-collection-view/src/components/CollectionView.tsx:
+const RNCV_DEBUG_LOGS = true;        // general layout logs
+// other flags: RNCV_LAYOUT_DEBUG_LOGS (src/layouts/list.ts), RNCV_MVC_TRACE, RNCV_HGEST_DIAG, ...
+
+// Native: set per-file #defines such as RNCV_ENABLE_NATIVE_LOGS / RNCV_ENABLE_STICKY_TRACE to 1.
 ```
+
+Known exception: `RNCV_DEBUG_CALLBACKS = true` currently ships the debug HUD and callbacks (`DD-14`).

@@ -1,0 +1,10 @@
+---
+description: Riff repository entry point. Delegates to AGENTS.md.
+alwaysApply: true
+---
+
+Before any work in this repository, read `AGENTS.md` in the repository root and follow it. It says where the architecture KB,
+engineering constraints, the coding-standards index (proposed, pending review), validation commands and the canonical backlog
+live, and which standards to load for which task. Do not copy those documents into rules.
+
+@AGENTS.md
