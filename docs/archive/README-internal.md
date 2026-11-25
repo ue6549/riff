@@ -1,5 +1,7 @@
 # Riff — High-Performance Collection View for React Native New Architecture
 
+> **Historical — archived 2026-11-20, not authoritative for the current implementation.** See [the archive index](README.md) for its status and replacement.
+
 POC and active development workspace. iOS-first. RN 0.83.4 (React 19.2), Fabric + JSI.
 
 ---

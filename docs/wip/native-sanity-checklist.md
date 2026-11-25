@@ -1,5 +1,7 @@
 # Native Sanity Checklist (Riff Example)
 
+> **Requires validation — not checked against the current code.** See [`README.md`](README.md) in this folder; verified knowledge is in [`../architecture/INDEX.md`](../architecture/INDEX.md).
+
 Run this after any change to:
 - `cpp/*`
 - `ios/*`

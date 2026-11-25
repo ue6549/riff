@@ -1,5 +1,7 @@
 # RNCollectionView — Requirements Specification
 
+> **Historical — archived 2026-11-20, not authoritative for the current implementation.** See [the archive index](README.md) for its status and replacement.
+
 > A cross-platform, high-performance list/collection view for React Native New Architecture.
 > Inspired by UICollectionView (layout/data separation), AsyncDisplayKit/Texture (async pre-rendering,
 > range-based windowing), and React 18 (concurrent rendering, offscreen trees).

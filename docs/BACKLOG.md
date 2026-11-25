@@ -1,0 +1,387 @@
+# Riff — Canonical Engineering and SDD Backlog
+
+> **APPROVED — CANONICAL SYSTEM OF RECORD.** Approved by the maintainer on 2026-11-25 after independent review (Stage 1 Run 2B). This file exclusively owns current Riff engineering task IDs, priorities and statuses. `docs/wip/BACKLOG.md` and the lab `BACKLOG.md` are frozen historical snapshots; edit this file, not them. Historical IDs resolve through [`BACKLOG-ID-MAPPING.csv`](BACKLOG-ID-MAPPING.csv).
+>
+> **Scope of approval:** inventory and planning baseline only. It does **not** approve unresolved design alternatives, select the first SDD change, or authorize production implementation. Open decisions are listed in the Run 2B packet (`review-packets/Run2-PassB-closure/CLOSURE-NOTE.md`). Nothing here has been validated beyond the evidence cited; historical performance numbers are **not** current facts.
+
+## How to read this file
+
+- **IDs** are unique, single tokens. Legacy `B<n>.<m>` IDs are kept; collisions use suffixes (`B1.3-rename`, `B1.3-hmvc`, `B1.3-masonry`, `B1.3-flow`). New work uses `SDD-*`, `V-*`, `Q-*`, `DOCDEBT-*`; unresolved legacy references use `UR-*`. Immutable historical old-to-new mapping (one row per old inventory row and new ID): [`BACKLOG-ID-MAPPING.csv`](BACKLOG-ID-MAPPING.csv). It is a migration record, not an operational backlog; do not edit it. Its status/priority columns are the revision-2 snapshot; current values live only in this file.
+- **Priority:** P0 = minimum to reach a working, independently verifiable SDD loop; P1 = near-term product engineering and verification; P2 = optional, deferred, exploratory or parked.
+- **Status:** `proposed`, `ready`, `in-progress`, `blocked`, `done`, `parked`, `superseded`, `historical`. `cancelled` needs a rationale. Status is separate from **Evidence**: `verified`, `reviewed`, `source-present` (code mentions or contains it; behaviour unverified), `historical-unverified`, `contested`, `partial`, `unverified provenance`, `lab-reported` (recorded in the lab repo; not revalidated in this migration), `n/a`. Run 2 revalidated against source only the spans cited in task rows; it did not inspect A0/A1 lab artifacts.
+- **Dependencies:** `needs` is a demonstrated technical or process dependency. `interacts` is an overlap to coordinate, not a blocker.
+- Architectural authority: [`architecture/INDEX.md`](architecture/INDEX.md), [`engineering/constraints.md`](engineering/constraints.md), [`engineering/validation.md`](engineering/validation.md), [`engineering/doc-debt.md`](engineering/doc-debt.md). KB IDs resolve through INDEX.
+
+## Protected requirements
+
+B1.15, B1.16, B3.6, B3.7 and B4.22 keep their IDs and intent; full text is reproduced verbatim in [Protected entries](#protected-entries-verbatim-from-docswipbacklogmd) below.
+
+## SDD workflow (Stages 1-10)
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **SDD-S1** | Stage 1: repo-native agent entry points, `docs/engineering/`, pinned successor KB. | P0 | in-progress | partial | - | Both harnesses cite the same KB claim through thin adapters (children S1.2-S1.5 done). | S1.1 KB accepted; lab ROADMAP Stage 1; aliases: ASDL-011 |
+| **SDD-S1.2** | Run 2A read-only backlog reconciliation. | P0 | done | reviewed | - | Inventory baseline accepted by independent review. | review-packets/Run2-PassA/ |
+| **SDD-S1.3** | Run 2B canonical backlog consolidation (this document). | P0 | done | reviewed; maintainer-approved 2026-11-25 | **needs:** SDD-S1.2 | Independent review accepted mapping completeness, dependencies, aliases and protected entries; maintainer approved promotion on 2026-11-25; historical backlogs frozen. | review-packets/Run2-PassB-closure/ |
+| **SDD-S1.4** | Run 3 (sole owner of the Stage 1 README refresh: elevator, install, hello world, navigation), shared agent instructions, thin Claude/Cursor adapters; fix stale root `CLAUDE.md` pointers; create or retire the `AGENTS.md` reference in `conventions.md`. | P0 | proposed | n/a | **needs:** SDD-S1.3 | README refresh done here and only here (former B5.2 README part); same architecture question answered with a cited KB claim in Claude Code and Cursor; no copied KB content in adapters. | conventions.md (cites missing `AGENTS.md`); root `CLAUDE.md` cites moved files; DOCDEBT-03; B5.2 README part |
+| **SDD-S1.5** | Run 4: independent Stage 1 closure review. | P0 | proposed | n/a | **needs:** SDD-S1.4 | Closure report; SDD-S1 may be marked done. |  |
+| **SDD-S2a** | Portable read-only `riff-investigate` skill plus usage recipe (assess issue -> expected behaviour -> evidence -> proposed tests -> human decision). | P0 | proposed | n/a | **needs:** SDD-S1.5 | Skill invoked in both harnesses; evidence/uncertainty template output; platform differences documented. | ROADMAP Stage 2.1, 2.3 |
+| **SDD-S2b** | Protective hook that denies writes to frozen/protected paths. | P0 | proposed | n/a | **needs:** SDD-S1.5; *interacts:* SDD-S2a | Deliberate forbidden edit in a disposable workspace is denied and logged. | ROADMAP Stage 2.2; lab `.cursor/hooks.json` (untracked) is existing infrastructure |
+| **SDD-S2c** | Optional `riff-regression-test` skill once test commands are trustworthy. | P1 | proposed | n/a | **needs:** V-02 | Skill produces a test plus recorded red/green log. | ROADMAP Stage 2.4 |
+| **SDD-S3b** | Minimum test-case definition and oracle for the first SDD change (case IDs, expected behaviour, layer, command, status). Subset of B3.7 scoped to the selected change only. | P0 | proposed | n/a | *interacts:* SDD-S4b, B3.7 | Cases and oracles for the selected change reviewed with the spec; no full catalogue required. | ROADMAP Stage 3.3; B3.7 is the full catalogue (P1) |
+| **SDD-S3c** | One targeted regression/characterization test for the selected change, with pre-fix result recorded. | P0 | proposed | n/a | **needs:** V-02, SDD-S3b | Failing result recorded against pre-fix source where demonstrable; expected result named. Conditional on slice choice. | ROADMAP Stage 3.4; ASDL-007 (minimum part) |
+| **SDD-S4a** | Approve a minimal constitution/engineering-contract subset from `docs/engineering/constraints.md` (currently 'proposed, pending maintainer approval'). | P0 | proposed | n/a | **needs:** SDD-S1.5 | Signed list of approved constraints referenced by the first spec; rejected/open items recorded. | constraints.md; ROADMAP Stage 4.1; aliases: ASDL-005 |
+| **SDD-S4b** | Spec, plan and test-first task list for one real change; human approval of intended behaviour and acceptance tests before code. | P0 | proposed | n/a | **needs:** SDD-S4a, SDD-S2a | A second agent can work from spec/plan/tasks without chat history. | ROADMAP Stage 4 |
+| **SDD-S5** | First bounded spec-driven Riff change (test first, smallest fix). Candidate not selected (B1.15 is a leading candidate); the selected item is promoted to P0 execution priority while keeping its own ID. | P0 | proposed | n/a | **needs:** SDD-S4b, SDD-S3c, V-02 | Acceptance tests and relevant regression suite pass; limitations recorded; selection decided by maintainer. | ROADMAP Stage 5 |
+| **SDD-S6a** | Independent review of the first real change against spec, source, tests and comments; KB/doc updates for it. | P0 | proposed | n/a | **needs:** SDD-S5 | Review report with severity/evidence; no unresolved critical findings; tests confirmed not weakened; KB/DD updates handled. | ROADMAP Stage 6 (review of the change) |
+| **SDD-S6b** | Reusable read-only reviewer skill/agent; seeded stale-comment/unverified-test-claim check; formalize KB change states `proposed -> validated -> accepted -> published`. | P1 | proposed | n/a | **needs:** SDD-S6a | Reviewer catches a seeded stale comment with evidence-backed finding. | ROADMAP Stage 6 (reusable tooling) |
+| **SDD-S7** | Automation across systems: issue -> branch -> test run -> review -> PR via MCP, least privilege. | P2 | proposed | n/a | **needs:** SDD-S6a, V-07 | One request traceable without private chat context. | ROADMAP Stage 7 |
+| **SDD-S8** | Read-only LangChain Riff Impact and Test Planner. | P2 | proposed | n/a | **needs:** SDD-S7 | Valid structured output; references resolve to real records; no writes. | ROADMAP Stage 8 |
+| **SDD-S9** | Four-node LangGraph workflow with checkpoint, interrupt/resume. | P2 | proposed | n/a | **needs:** SDD-S8 | Stop after approval, restart, resume without re-running actions; rejected plan cannot reach implementation. | ROADMAP Stage 9 |
+| **SDD-S10** | End-to-end AI-native PDLC/ADLC demonstration across repos, CI, tracker, review and feedback. | P2 | proposed | n/a | **needs:** SDD-S9 | Bounded change from intent to verified release candidate with KB/doc/test updates. | ROADMAP Stage 10 |
+| **SDD-S0** | Stage 0: freeze A0/A1 knowledge (historical). | - | historical | lab-reported | - | Lab-reported done. Run 2 did not inspect A0/A1 artifacts; frozen-evidence integrity not revalidated here. | lab runs/A1/A1-CLOSURE.md |
+| **ASDL-001** | Create private local lab Git repo (historical). | - | historical | lab-reported | - | Lab-reported: commit 22a6b0b (not revalidated in Run 2). | lab BACKLOG |
+| **ASDL-002** | Pin RN source snapshot; inventory dirty state (historical). | - | historical | lab-reported | - | Lab-reported: baseline/manifest.json, b36f33b (not revalidated in Run 2). | lab BACKLOG |
+| **ASDL-003** | Read-only RN architecture map and source trace (historical). | - | historical | lab-reported | - | Lab-reported: b36f33b (not revalidated in Run 2). Operational use superseded by the maintainer-accepted S1.1 KB. | lab BACKLOG |
+| **ASDL-006** | Compare fresh vs curated-context agents (historical). | - | historical | lab-reported | - | Lab-reported: A1 closure, n=1 observations only (not revalidated in Run 2). | lab runs/A1/A1-CLOSURE.md |
+| **ASDL-004** | Remaining policy audit: error handling, logging, security, architecture policy (lint/style/build/concurrency inventory already done in S1.1). | P1 | proposed | partial | *interacts:* V-06, Q-01 | Evidence audit and candidate rules for the uncovered areas. STATUS TRANSITION (pending approval): lab records ASDL-004 as P0/in-progress; this proposal records the remainder as P1/proposed and Q-01 as P2/proposed. The lab item is not formally closed. | conventions.md, constraints.md, validation.md |
+| **ASDL-009** | Adjacent: canonical DLS/component-contract and design-inference POC. Not a prerequisite for the first Riff SDD change. | P2 | proposed | n/a | - | Approved component contract plus question log. | lab BACKLOG |
+| **ASDL-010** | Adjacent: provider-neutral incident evidence fixture and historical RCA benchmark. Not a prerequisite. | P2 | proposed | n/a | - | Normalized fixture plus baseline result. | lab BACKLOG |
+
+## Verification and quality
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **V-01** | Diagnose or explicitly label the known-red `GridLayout.HorizontalComputeSections_UsesStashedMeasuredSizes` (286 vs 324): product defect or test defect. | P0 | proposed | historical-unverified | - | Root cause recorded (or recorded as unresolved with reproduction); baseline marks it known-red so it is not counted as a new regression. | validation.md; CF-014; KB-086; `cpp/tests/GridLayoutTest.cpp:66` |
+| **V-02** | Reproducible deterministic baseline commands for the selected change: command, source SHA, toolchain, exit code, per-test outcomes, known reds. Sized to the selected change, not to full CI. | P0 | proposed | partial | *interacts:* V-11 | Another engineer reproduces the baseline from the recorded commands without guessing setup. | validation.md; ROADMAP Stage 3.1-3.2 |
+| **V-05** | Test evidence report template (command, SHA, environment, per-test outcomes, limitations). | P0 | proposed | n/a | *interacts:* V-02 | Template used for the first change's baseline and result. | ROADMAP Stage 3.5 |
+| **V-12** | SlotManager test harness: owns the minimum SlotManager unit/characterization harness (fix the missing `../SlotManager` import path and the Jest transform needed to run that test file). Test-infrastructure prerequisite for B1.16. Does not require the other example repairs. | P1 (execution-P0 when the selected SDD change requires it) | proposed | historical-unverified | *interacts:* V-03 | A SlotManager unit test runs and reports results; characterization cases for B1.16 can be added. | validation.md; CF-036 |
+| **V-03** | Remaining example validation repairs: unrelated example TypeScript errors (FlashList v2 props, `performance` undeclared, other stale imports) and the `App.test.tsx` Jest transform. SlotManager harness work is owned by V-12. Not promoted merely because SlotManager work is selected; may become necessary for another change whose validation depends on it. | P1 | proposed | historical-unverified | *interacts:* V-12 | `npx tsc --noEmit` and the example Jest suites other than SlotManager's run in `example/` with recorded results or a recorded known-failure baseline. Does not require the SlotManager harness. | validation.md; CF-036 |
+| **V-04** | Characterization tests for the RN list engine with seeded defects (mutation cases that must fail). | P1 | proposed | n/a | **needs:** V-02; *interacts:* SDD-S6b | Reproducible failing mutation cases for chosen behaviours; original ASDL-007 intent preserved. | lab ASDL-007; ROADMAP Stage 3/6; aliases: ASDL-007 |
+| **V-06** | Minimal deterministic lint enforcement: add ESLint config (or scoped check) covering `src/`, apply to changed code first. Independent of the later coding-standards document. | P1 | proposed | historical-unverified | *interacts:* Q-01 | `yarn lint` exits 0 or reports a recorded legacy baseline on `src/`. | validation.md (`yarn lint` broken, exit 2); aliases: V-LINT |
+| **V-07** | Minimal CI gate (library typecheck + C++ gtest with known-red recorded). | P1 | proposed | n/a | **needs:** V-01, V-02; *interacts:* V-03 | A CI run executes the gate and fails on regression; no CI exists today. | validation.md ('none configured'); aliases: V-CI |
+| **V-08** | Runtime/device validation capability for planned `RV-nn` checks (simulator/device procedure, log capture). | P1 | proposed | n/a | **needs:** V-02; *interacts:* B3.7 | At least one RV run reproducible from a recorded procedure; planned RVs never recorded as executed until run. | open-questions.md RV list; VLIST_MANUAL_TESTS.md; aliases: V-RT |
+| **V-09** | Validate or archive `docs/wip/native-sanity-checklist.md` (refers to removed wrappers). | P1 | proposed | n/a | - | Checklist re-run or archived with note. | DD-17; aliases: V-NATIVE-DOC |
+| **V-10** | KB index checker as a documentation gate. | P2 | proposed | n/a | *interacts:* V-07 | `scripts/validation/check_kb_index.py` runs in the gate. | validation.md; aliases: V-KBCHK |
+| **V-11** | C++ test hygiene: CTest registers 0 tests; C++17 tests vs C++20 pod; tracked `cpp/tests/rncv_tests` binary. | P1 | proposed | historical-unverified | *interacts:* V-02 | CTest-registered tests run; binary decision recorded. | CF-035; DD-11 |
+| **B3.7** | PROTECTED. Comprehensive test-case catalogue per list type, vertical list first. The minimum case definition for the first change is SDD-S3b (P0). | P1 | proposed | n/a | *interacts:* SDD-S3b, V-08, B1.15, B1.16 | See protected entry below. | TEST_CATALOG.md; LIST_LAYOUT_SPEC.md; validation.md |
+| **B8.1** | C++ coverage expansion beyond baseline repair (Masonry, Flow, Compositional, DiffEngine, WindowController, ShadowNodes have no tests). | P2 | proposed | historical-unverified | *interacts:* V-01, V-11 | New suites registered and green; coverage gaps from CF-034 addressed or recorded. | CF-034; validation.md |
+| **B8.2** | TS layout wrapper tests (Jest) for list/grid/masonry/flow. | P2 | proposed | n/a | **needs:** V-03 | Jest tests for stable-key rule, `prepare()` params, `attributesForItem` fallbacks. | BACKLOG T1.2 |
+| **Q-01** | Coding standards and engineering policy (TS/RN, C++, ObjC++ conventions, lint/format rules, deterministic vs AI-assisted vs human gates). Non-P0; document not drafted yet. | P2 | proposed | n/a | *interacts:* ASDL-004, V-06 | Approved standards document; enforceable parts delegated to V-06 and later stages. | conventions.md; maintainer request (Run 2A) |
+
+## Correctness and contracts
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **B1.15** | PROTECTED. Honour `maintainVisibleContentPosition` consistently (default and omitted = false disables mutation and size-change MVC). | P1 | proposed | source-present (current behaviour documented) | *interacts:* B1.3-masonry, B1.3-flow, B7.6, B7.7, V-08 | See protected entry below. Contract approved; leading candidate for the first change, not selected. If selected as the first SDD change, its execution priority is promoted to P0 (as SDD-S5); the P1 proposal stands until selection. | KB-053, KB-053b, CF-011, COQ-10, DD-24, RV-03b |
+| **B1.16** | PROTECTED. Slot retention by item key, not by index. | P1 | proposed | source-present (mechanism) | **needs:** V-12; *interacts:* B3.6, B1.12, B4.15, B4.16 | See protected entry below. Approach not approved; no state-continuity guarantee. | CF-001, CF-002, CF-036, D-09, KB-023, RV-03a |
+| **B3.6** | PROTECTED. Opt-in recycling-aware item state utility (e.g. `useRecyclingState`); Option A remains default. | P2 | proposed | n/a | *interacts:* B1.16, B1.12 | See protected entry below. Spec and tests required before implementation (in entry); no dependency on slot-retention work. | constraints.md #2; KB-003; CF-001; RV-03a |
+| **B4.22** | PROTECTED. Verify H-section stability and identify what provides it. | P1 | proposed | n/a | *interacts:* V-08, DOCDEBT-01 | See protected entry below. | CF-047, COQ-18, RV-15, KB-062a, KB-099 |
+| **B3.5** | `invalidateItem` API truthfulness: rename/document to match behaviour (option 1) or implement targeted invalidation (option 2). | P1 | proposed | historical-unverified | *interacts:* B1.10, B4.12 | Maintainer picks option; API and README/JSDoc match behaviour; contradiction with B1.10 removed. | constraints.md #3; CF-031; BACKLOG B3.5 (`CollectionView.tsx:2148-2157` per backlog) |
+| **B1.3-rename** | Residual rename of unqualified size APIs to the `estimated` prefix (public types largely done). | P1 | proposed | source-present (partial) | *interacts:* SDD-S1.4 | Grep shows no unqualified public size names (`itemSize` in radial/spiral/carousel3D, `itemHeight` at `compositional.ts:214`, `headerHeight`/`heightForHeader`, JSDoc DD-04) or each exception is recorded; breaking change approved. | protocol.ts:279,285,291; constraints.md #1; CF-028; DD-04; aliases: B1.3 (pending rename, L33) |
+| **B4.7** | Targeted threading validation: confirm on which thread `invokeScrollHandler` reaches `setContentOffset:animated:` (must be main), and audit other JSI call sites that touch UIKit. KB text is not proof of runtime thread safety. | P1 | proposed | n/a | *interacts:* V-08 | Per-call-site thread evidence (e.g. Main Thread Checker/log with thread IDs) captured on simulator or device; violations fixed or filed. | BACKLOG B4.7; KB-040/041/048/050/051; CF-005, CF-006, CF-021, CF-053 |
+| **B4.11** | `scrollTo` exact offset with unmeasured items (post-scroll correction, pre-render, or documented limitation). | P2 | proposed | n/a | *interacts:* B1.15 | Maintainer chooses approach; behaviour verified for far-off variable-height targets. | BACKLOG B4.11 |
+| **B1.9** | Precise `Activity=hidden` detection via a forwarded `isHidden` prop. | P2 | proposed | source-present (not implemented) | - | Re-derive premise against DD-22 first; if still wanted, spec change + C++ read of prop. | DD-22; BACKLOG B1.9 |
+| **B7.0a** | Do not shrink render range or evict cells during overscroll bounce. | P2 | proposed | n/a | *interacts:* B4.22 | Range only expands during bounce; verified for H and V. | BACKLOG B7.0a |
+| **B7.0b** | H free-width cells wrap at vpWidth: document limitation or add `maxMeasureWidth`. | P2 | proposed | n/a | - | Decision recorded and implemented or documented. | BACKLOG post-POC table |
+| **B7.6** | Keep anchor on container resize (orientation/split view). | P2 | proposed | contested | **needs:** B1.15 | Redefine after B1.15: BACKLOG text says MVC only runs on mutations, source runs size-change MVC always at the pin. | KB-053 |
+| **B7.7** | Separator toggle scroll-position shift. | P2 | proposed | n/a | **needs:** B1.15 | No scroll jump on separator toggle with MVC enabled. | BACKLOG B7.7 |
+| **B7.8** | `apply()` `removeAttributes` key-format mismatch (raw ids vs prefixed cache keys). | P2 | proposed | n/a | - | Confirm no-op claim; fix or record harmless. | `src/LayoutCache.ts:21,48`; BACKLOG B7.8 |
+| **B7.9** | Duplicate item at s[0][0] after insert/delete (seen once). | P2 | proposed | n/a | *interacts:* B1.16 | Reproduce or close; check against CF-002 / SC-03. | BACKLOG B7.9; CF-002 |
+| **B1.3-masonry** | MVC semantics for H-masonry, including per-cell width-change trigger for `setLayoutCacheVersion` guard. | P2 | proposed | n/a | **needs:** B1.15; *interacts:* B1.3-flow | Semantics defined after B1.15; masonry insert does not scramble anchors. | BACKLOG post-POC table |
+| **B1.3-flow** | MVC semantics for H-flow, with the same width-change guard sub-task. | P2 | proposed | n/a | **needs:** B1.15; *interacts:* B1.3-masonry | Semantics defined after B1.15. | BACKLOG post-POC table |
+| **U1** | Unconfirmed: masonry `+top` shifts the main list. | P2 | parked | n/a | *interacts:* B1.15 | Reopen only if reproduced with `RNCV_MVC_TRACE` capture. | BACKLOG U1 |
+
+## Architecture and extension
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **B1.12** | Parked architectural alternative: `mountedWindowSize` as a hard mount ceiling; pool becomes internal, `recyclePoolSize` deprecated. No item-state continuity is guaranteed. | P2 | parked | n/a | *interacts:* B1.16, B3.6, B4.13, B4.16, B1.11 | Maintainer decision before any work; competing with current pool model. | BACKLOG B1.12; constraints.md #2(e); `CollectionView.tsx:768-786` |
+| **B1.5** | Sub-container-owned LayoutCache slice (attempted, reverted). | P2 | parked | historical-unverified | *interacts:* B1.15, B4.19 | Re-attempt only after motivation re-established against `_hMvcVersion`/`_vVersion`. Branch recorded in text differs from `feat/b1-5-sub-container-cache-isolation`. | BACKLOG B1.5; `cpp/LayoutCache.h:350-416` |
+| **B1.5a** | Stable section identity for sub-cache (prerequisite of B1.5). | P2 | parked | n/a | **needs:** B1.5 | Only if B1.5 resumes. | BACKLOG post-POC table |
+| **B2.7** | JS layouts re-attempt (reverted 2026-06-01): `js` layoutType, correction path for JS layouts. | P2 | parked | historical-unverified | *interacts:* B3.3, B3.4 | Root-cause notes retained; claims (dead `layoutTree()` code) re-verified before work. | BACKLOG B2.7 |
+| **B3.3** | Sub-container as a public extension point. | P2 | proposed | source-present (component exists) | *interacts:* B2.7, B3.4 | Documented and exported; reference layout. One of three competing extension paths. | `src/components/CollectionSubContainer.tsx` |
+| **B3.4** | Public packaging API for native C++ layout engines. | P2 | proposed | source-present (internal registration) | *interacts:* B2.7, B3.3 | Public `RiffLayoutEnginePlugin`/registry and example. | `cpp/CollectionViewModule.cpp:70` |
+| **B1.14** | Unify Fabric frame-override logic behind one adapter (`RNFabricLayoutInterceptor`). | P2 | proposed | contested | **needs:** V-02; *interacts:* B1.13 | Number of independent override sites determined first: 4 `.mm` files define `updateLayoutMetrics:` (SubContainer, ScrollCoordinated, OrthogonalSection, MeasuredCell); ContainerView only mentions it; whether each is an independent origin-override is not established. Refactor must preserve behaviour. | `ios/*.mm` grep; DD-03 |
+| **B4.10** | `scrollTo` for JS-layout tabs. | P2 | parked | n/a | **needs:** B2.7 | Premise requires JS layouts; decision first. | BACKLOG B4.10 |
+
+## Features and layout polish
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **B2.1** | C++ diff engine: verify, complete and test (source exists). | P2 | proposed | source-present (untested) | - | `diff(old,new)` tests for insert/delete/move. | `cpp/DiffEngine.h/.cpp`; CF-034; aliases: F1.1 |
+| **B2.2** | Complete the snapshot API (`apply()` with diff + animation). | P2 | proposed | source-present (partial) | **needs:** B2.1 | `appendItems/deleteItems/moveItem/reloadItems/apply` complete and tested. | `src/components/CollectionSnapshot.ts`; aliases: F1.2 |
+| **B2.3** | Enter/exit cell animations. | P2 | proposed | n/a | **needs:** B2.2; *interacts:* B1.16 | Fade/collapse on delete, expand on insert. | BACKLOG B2.3; aliases: F1.2b |
+| **B2.4** | UICollectionView-parity coordinated batch animations. | P2 | proposed | n/a | **needs:** B2.3 | Simultaneous insert/delete/move animation. | BACKLOG B2.4; aliases: F1.2c |
+| **B2.6** | Snap behaviours (paging, groupPaging) on H sections. | P2 | proposed | n/a | *interacts:* B4.22 | Paging modes working. | BACKLOG B2.6; aliases: H-6 |
+| **B3.2** | Cross-section sticky headers (design first). | P2 | proposed | n/a | - | Approved design then implementation. | BACKLOG B3.2 |
+| **B3.1-residual** | Public API residual: ScrollView callback surface, deprecated prop cleanup, missing `renderSectionHeader` prop. | P2 | proposed | n/a | - | Each residual either done or explicitly dropped. | BACKLOG B3.1 (completed section) |
+| **B6.1** | Layout cache serialization (JSON). | P2 | proposed | n/a | - | Serialize/restore round-trip. | BACKLOG B6.1; aliases: F4.1 |
+| **B6.2** | Scroll position persistence (native iOS). | P2 | proposed | n/a | - | Offset restored on appear. | BACKLOG B6.2; aliases: F4.2 |
+| **B6.3** | Full restoration sequence. | P2 | proposed | n/a | **needs:** B6.1, B6.2 | Validated restore with data diff. | BACKLOG B6.3; aliases: F4.3 |
+| **B6.4** | FlatBuffers serialization (replaces JSON). | P2 | proposed | n/a | **needs:** B6.1 | Targets stated in source text (serialize < 3 ms for 10k items) are goals, not measurements. | BACKLOG B6.4; aliases: F4.4 |
+| **B7.1** | Flow justification. | P2 | proposed | n/a | - | Leading/center/trailing/spaceBetween/spaceEvenly. | BACKLOG B7.1 |
+| **B7.2** | Flow item weight/stretching. | P2 | proposed | n/a | **needs:** B7.1 | Weights honoured. | BACKLOG B7.2 |
+| **B7.3** | Grid `rowAlignment`. | P2 | proposed | n/a | *interacts:* B1.3-rename | Top/center/bottom for uneven rows. | BACKLOG B7.3 |
+| **B7.4** | H-masonry shows all items at the same size. | P2 | proposed | n/a | *interacts:* B1.3-masonry | Cause found and fixed. | BACKLOG B7.4 |
+| **B7.5** | Demo updates (H list/grid resize) and supplementary-model deliberation. | P2 | proposed | n/a | - | Demo added; deliberation outcome recorded. | BACKLOG B7.5; aliases: L-5; L-6 |
+
+## Performance
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **B4.14** | H sub-container commit fan-out metric. | P2 | proposed | n/a | *interacts:* B4.16 | Counters and a bench run produce hit-rate numbers (new measurement). | BACKLOG B4.14 |
+| **B4.16** | Per-H-section private slot pools (alternative to the global pool). | P2 | parked | n/a | *interacts:* B4.14, B1.12, B1.16, B4.15 | Decision first; premise (cross-section churn) not reproduced. | BACKLOG B4.16 |
+| **B4.15** | Deferred Phase-2 pool unmount. | P2 | parked | n/a | *interacts:* B1.16, B1.12, B4.16 | Line refs stale; verify unmount side effects. | BACKLOG B4.15 |
+| **B4.13** | Memory-aware pool sizing. | P2 | parked | n/a | *interacts:* B1.12 | Reframed by B1.12 if adopted. | BACKLOG B4.13 |
+| **B4.18** | Confirm V-container threshold handling (apparently satisfied: V container uses 0.5 pt like the sub-container). | P2 | proposed | source-present | - | Evidence confirmed (threshold read in code and, if wanted, a counter showing sub-threshold drift does not write); then mark done. | `CollectionViewContainerShadowNode.cpp:494,510,544,561`; `CollectionSubContainerShadowNode.cpp:631` |
+| **B4.19** | Conditional: coalesce cache writes per Fabric commit, only if a new bench shows remaining commit-level version bumps. | P2 | parked | source-present (partial: `endVBatch`) | *interacts:* B1.5 | Trigger and bench evidence recorded before work. | `cpp/LayoutCache.cpp:100` |
+| **B4.20** | Defer non-critical measurements. | P2 | parked | n/a | *interacts:* B4.21 | Decision first; interacts with measure-range semantics (CF-017, DD-22). | BACKLOG B4.20 |
+| **B4.21** | Defer V correction during high-velocity scroll. | P2 | parked | n/a | *interacts:* B4.20, B1.15 | Pursue only on product need; MVC interaction. | BACKLOG B4.21 |
+| **B4.5** | Transform/position-only cell positioning instead of `setFrame:`. | P2 | proposed | n/a | *interacts:* B1.14 | Estimated gains (30-50% iOS, 2-3x Android) are unverified claims; needs bench. | BACKLOG B4.5 |
+| **B4.6** | Flat arrays from spatial queries. | P2 | proposed | n/a | - | Only if a custom spatial layout bottlenecks. | BACKLOG B4.6 |
+| **B4.12** | Replace double-RAF version poll with a native callback. | P2 | proposed | n/a | *interacts:* B3.5 | Polling removed; latency measured. | BACKLOG B4.12 |
+
+## Platforms and compatibility
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **B9.1** | Android port (no Android implementation in this repository; provenance of earlier Android claims unverified). | P2 | parked | unverified provenance | *interacts:* B4.5, B1.14 | Maintainer states where any prior work lives; otherwise plan stays a proposal. | `packages/rn-collection-view` has no `android/`; constraints.md #6; DD-10; aliases: F5.1 |
+| **B9.2** | Web port (React Native Web). | P2 | parked | n/a | - | Out of current support envelope. | BACKLOG B9.2; aliases: F5.2 |
+| **B1.11** | Parked historical compatibility work for RN < 0.83: clamp `measureAhead` when `Activity` is absent. | P2 | parked | contested | *interacts:* B1.12 | Outside declared support (RN >= 0.83); premise questioned by DD-22. | `package.json` peer deps; DD-22; aliases: B-pre83-measureahead |
+| **B1.13** | Umbrella: defend against Meta/Fabric API drift (five-layer strategy). | P2 | proposed | n/a | *interacts:* B1.14 | Children B1.13a-d each tracked separately. | BACKLOG B1.13; aliases: B-api-drift-defense |
+| **B1.13a** | RN version matrix in CI (newest minors, nightly, LTS). | P2 | proposed | n/a | **needs:** V-07 | Matrix job runs bench/correctness subset; versions limited by support envelope. | BACKLOG B1.13 tier 1 |
+| **B1.13b** | Conformance harness mirroring core RN use of each Fabric hook Riff uses. | P2 | proposed | n/a | **needs:** V-02 | One test per hook. | BACKLOG B1.13 tier 2 |
+| **B1.13c** | `RIFF_FALLBACK_MODE` absolute-position fallback. | P2 | proposed | n/a | - | Correct (slower) fallback exists; never default. | BACKLOG B1.13 tier 2 |
+| **B1.13d** | UICollectionView/RecyclerView delegation spike (formerly referenced as `B-uicollectionview-spike`). | P2 | proposed | n/a | *interacts:* B1.14 | Spike report; competes with current positioning design. | BACKLOG B1.13 tier 3; aliases: B-uicollectionview-spike |
+
+## Documentation
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **DOCDEBT-01** | Stale code comments: DD-01..DD-08, DD-22, DD-24 (includes old B5.4 `top:-9999` comments; do not use B5.4's replacement wording). | P1 | proposed | source-present | *interacts:* B1.15, B4.22 | Each comment fixed in a reviewed source change; DD-24 with B1.15, DD-01/02 with B4.22. | doc-debt.md; aliases: B5.4 |
+| **DOCDEBT-02** | Package/repository metadata: DD-09..DD-14 (TODO URLs, `files: android`, tracked `lib/`, `RNCV_DEBUG_CALLBACKS = true`). | P2 | proposed | source-present | - | DD-14 (debug HUD in published build) first; others as decided. | doc-debt.md; CF-020 |
+| **DOCDEBT-03** | Documents needing validation: DD-15..DD-21. | P2 | proposed | source-present | *interacts:* SDD-S1.4 | Each validated, moved or archived. | doc-debt.md |
+| **B5.1** | Residual LLDs (H sections, compositional, ShadowNode); HLD and vertical-list LLD are covered by the accepted KB and are not rebuilt. | P2 | proposed | n/a | - | New LLDs only where KB depth is KD-1. | `docs/architecture/kb/`; coverage.md |
+| **B5.2b** | Benchmarks doc and FlashList comparison (historical figures labelled unreproduced; benchmarks doc is archived). | P2 | proposed | historical-unverified | *interacts:* B5.5 | Methodology and environment recorded; numbers re-measured or labelled historical. | `docs/archive/BENCHMARKS.md` |
+| **B5.2c** | Glossary (cacheKey, slotKey, dataKey, flatIndex, fingerprint, MVC). | P2 | proposed | n/a | - | Glossary published; consider KB INDEX instead. | BACKLOG B5.2 |
+| **B5.3** | Contributor docs and optimizations reference. | P2 | proposed | n/a | *interacts:* B3.3, B3.4 | Docs written. | BACKLOG B5.3 |
+| **B5.5** | Record perf-bench environment versions (RN, Hermes, iOS, Xcode, FlashList, device). | P2 | proposed | n/a | - | Placeholders replaced by values from whoever ran the bench. | BACKLOG B5.5 |
+| **B5.6** | Document `crossSectionRecycling` and per-section pool model. | P2 | parked | n/a | *interacts:* B1.12, B4.16 | Wait for bench validation; references external deck files not in repo. | BACKLOG B5.6 |
+
+## Historical, superseded and unresolved references
+
+| ID | Task / expected outcome | Pri | Status | Evidence | Dependencies | Acceptance / completion evidence | Refs; aliases |
+|---|---|---|---|---|---|---|---|
+| **B0.1** | S1 List H section height fix | - | historical | historical-unverified | - | Commit 2729016 (per text). | BACKLOG completed section |
+| **B0.2** | Resize/Update buttons fix (renderGen, Yoga hash) | - | historical | historical-unverified | - | Commit 2729016 (per text). | BACKLOG completed section |
+| **B0.2b** | Compose/Lab broken after C++ layout tab navigation | - | historical | historical-unverified | - | Removed unmount cleanup. | BACKLOG completed section |
+| **B0.3** | S4 masonry all-same-height demo fix | - | historical | historical-unverified | - | Demo-only. | BACKLOG completed section |
+| **B0.4** | S3 Grid H four fixes (includes B0.4.4 bounce) | - | historical | historical-unverified | - | Four sub-fixes in one entry. | BACKLOG completed section; aliases: B0.4.4 |
+| **B0.5** | S6 Control label | - | historical | historical-unverified | - | Label change. | BACKLOG completed section |
+| **B1.1** | Yoga dimension injection (reverted in 44f3014; ceil/hysteresis/gesture-guard removals not reverted). Never cite as current behaviour. | - | historical | contested | - | KB-062a; CF-047; COQ-18; DD-01/02. | BACKLOG completed section; aliases: L-7 |
+| **B1.2** | Layout-intent fixes L-1/L-2/L-3 | - | historical | historical-unverified | - | Partly relied on B1.1 context. | BACKLOG completed section; aliases: L-1; L-2; L-3 |
+| **B1.3-hmvc** | MVC semantics for H sections (completed) | - | historical | historical-unverified | - | Interacts with B1.15. | BACKLOG completed section; aliases: B1.3 (completed, L1077) |
+| **B1.4** | Decouple measureAhead from isVariableHeight | - | historical | source-present | - | Spot-check consistent (`CollectionView.tsx:1910`). | BACKLOG completed section |
+| **B1.5b** | H-MVC version isolation (`_hMvcVersion`) | - | historical | source-present | - | `cpp/LayoutCache.h:415`. | BACKLOG completed section |
+| **B1.6** | H-list content size after Width delta cascade | - | historical | historical-unverified | - | Historical record. | BACKLOG completed section |
+| **B1.7** | Size-change MVC always on (intentionally reversed by B1.15) | - | superseded | source-present | - | Superseded by B1.15; keep as history only. | BACKLOG completed section |
+| **B1.8** | computeSection preserves Measured heights | - | historical | historical-unverified | - | Masonry/Flow only; vLCV figures unreproduced. | BACKLOG completed section |
+| **B1.10** | In-place resize via `invalidateItem` (claimed resolved; contradicted by B3.5, constraints #3, CF-031) | - | historical | contested | - | Do not treat as a guarantee. | BACKLOG completed section |
+| **B2.5** | Interludes `splitInterludes` | - | historical | source-present | - | `src/layouts/interludes.ts`. | BACKLOG completed section; aliases: F3.6 |
+| **B3.1** | API review rename pass (residual: B3.1-residual) | - | historical | historical-unverified | - | Historical record. | BACKLOG completed section |
+| **B4.1** | Main container short-circuit (`shouldSkipCorrection`) | - | historical | source-present | - | `CollectionViewContainerShadowNode.cpp:152-156`. | BACKLOG completed section |
+| **B4.2** | Spurious Yoga deltas resolved by B1.8 | - | historical | historical-unverified | - | Measured vLCV not reproduced. | BACKLOG completed section |
+| **B4.3** | H-cell LCV memo removal | - | historical | historical-unverified | - | Historical record. | BACKLOG completed section |
+| **B4.4** | Guard unconditional setContentHeight | - | historical | historical-unverified | - | Historical record. | BACKLOG completed section |
+| **B4.8** | Clear-before-compute enforced at JSI site | - | historical | historical-unverified | - | Historical record. | BACKLOG completed section |
+| **B4.9** | Per-instance LayoutCache | - | historical | historical-unverified | - | Threading concerns remain (CF-005/053). | BACKLOG completed section |
+| **B4.17** | Historical optimization: V-container version split is source-present (`_vVersion`, `endVBatch`); old bench figures (e.g. 66% fail.ver) are unverified. | - | historical | source-present | - | `cpp/LayoutCache.h:350-416`. | BACKLOG completed section |
+| **P6.2** | Device measurement session (figures historical, document archived) | - | historical | historical-unverified | - | `docs/archive/BENCHMARKS.md`. | BACKLOG completed section |
+| **UR-01** | Unresolved reference `B-pre83-pool` (maxPoolSize=0 clamp for pre-0.83). Never defined; B1.11 argues against clamping the pool. Preserved, no commitment. | - | parked | n/a | *interacts:* B1.11, B1.12 | Maintainer: define, fold into B1.11/B1.12, or drop. | BACKLOG B1.11/B1.12 text; aliases: B-pre83-pool |
+| **UR-02** | Unresolved reference `B-cascade-investigation` (named as prerequisite of B4.16). Never defined; possibly B4.14/B4.17. | - | parked | n/a | *interacts:* B4.14, B4.16 | Maintainer: define, alias to B4.14, or drop. | BACKLOG B4.16 text; aliases: B-cascade-investigation |
+
+## Protected entries (verbatim from `docs/wip/BACKLOG.md`)
+
+Copied unchanged (links adjusted). Run 2B planning notes for B1.15 and B3.6 follow the copies; they do not alter intent.
+
+### B1.15 Honour `maintainVisibleContentPosition` consistently (B-mvc-flag)
+
+**Surfaced during:** Stage 1 KB correction S1.1 (2026-11-23). See `KB-053`, `KB-053b`, `CF-011` and `COQ-10`.
+
+**State at `7d2acbe`:**
+- The prop is honoured for **mutation** MVC: JS calls `snapshotAnchor()` only when it is true (`CollectionView.tsx:1742`).
+- **Size-change** MVC is always on. B1.7 deliberately removed the `!_mvcEnabled` guard.
+- The C++ `_mvcEnabled` is set but never read, except in a trace.
+- The test `MVCDisabled_SnapshotAnchorIfNeeded_IsNoOp` asserts the pre-B1.7 behaviour and passes vacuously, because its anchor item never moves.
+
+**Maintainer decision (final, 2026-11-24; `COQ-10`, `KB-053` CONTRACT):**
+- JS default and **omitted prop** = `false` → mutation MVC **off**, size-change MVC **off**.
+- `maintainVisibleContentPosition={true}` → both **on**.
+- This intentionally changes current behaviour (size-change MVC is always on at `7d2acbe`). Approved; implementation remains future work.
+
+**Acceptance requirements (implementation + verification; do not implement in S1.1):**
+1. **Prop semantics:** correct behaviour when the prop is omitted, `false`, or `true`; document in JSDoc and README that `false`/omitted allows visible content to shift when measured heights settle.
+2. **Runtime prop changes:** toggling the prop on a mounted `CollectionView` updates MVC behaviour without stale anchors from the previous setting.
+3. **Default reconciliation:** align codegen spec default (`RNCollectionViewContainerNativeComponent.ts:75`, `true`) with the JS contract (`false`). Decide whether the native default is documentation-only, changed to `false`, or bridged at the JS boundary — record the choice in the implementation PR.
+4. **`_mvcEnabled` lifecycle:** verify initial `LayoutCache` state and that `setMVCEnabled` (`CollectionView.tsx:1723-1725`, currently in `useEffect`) cannot leave a window where `snapshotAnchorIfNeeded` runs with a stale flag (first layout after mount, rapid prop toggle). Consider sync before first `prepare` or a layout-time read if `useEffect` is too late.
+5. **Size-change gate:** restore `!_mvcEnabled` (or equivalent) in `snapshotAnchorIfNeeded()` (`LayoutCache.cpp:824-839`; callers `CollectionViewContainerShadowNode.cpp:583`, `CollectionSubContainerShadowNode.cpp:696`). H anchors stay JS-gated (`CollectionView.tsx:1742-1752`).
+6. **Scope of "disabled":** with MVC off, no anchor snapshot and no scroll **correction** from `computeCorrection` / `updateState:` — but measurement, Yoga deltas, cache updates, `applyMeasurements` and layout positioning continue unchanged. Tests must not conflate "no MVC jump" with "no layout".
+7. **Unit tests:** rewrite `MVCCorrectionTest.cpp:201-215` so the anchor item moves; flag-off must fail if ignored; add flag-on counterpart (`KB-053b`).
+8. **Runtime regression:** `RV-03b` scenario 5 (size settle with prop off).
+9. **Comments:** fix stale MVC comments (`DD-24`) as part of the same change.
+
+> **Run 2B planning note (not a change of intent).** If B1.15 is selected as the first SDD change, C++ unit-test success alone does not prove the JS-to-native contract. The plan must also cover JS prop synchronization (`useEffect` timing of `setMVCEnabled`), codegen default alignment (spec default `true` vs JS `false`), and the native/runtime checks (`RV-03b` scenario 5, prop toggling on a mounted view). Not selected yet. If selected, its execution priority is promoted to P0 consistently with SDD-S5; until then it stays P1.
+
+### B1.16 Slot retention by item key, not by index (B-slot-retention-by-key)
+
+**Surfaced during:** Stage 1 KB correction S1.1 (2026-11-23). See `CF-001`, `D-09` and `KB-023`.
+
+**Problem:** SlotManager Phase 2 keeps a slot only if its `dataKey` is still at the **same index** (`SlotManager.ts:210-213`). An insert or delete above the window shifts every index, so every visible slot is released, its `dataKey → slot` mapping is deleted, and it is rebound to some other item. That is rebind churn on every visible cell:
+- every row re-renders with new props;
+- per-slot work is repeated.
+
+It is also a correctness risk under the option-A reuse contract (constraints #2). After an unnecessary rebind, a reused consumer subtree can show local state retained from a different item. Whether it does depends on React identity: element type and key. Item-keyed or externalised state is unaffected. *(S1.1 closure; was "it also hands every unkeyed row another item's state", which stated the outcome as inevitable.)*
+
+**Candidate approach (not decided):**
+- Retain when the slot's `dataKey` is still needed **at any index**, and update `dataIndex` in place.
+- Case A (`dataKeyToSlot`) then routes each surviving item back to its own slot.
+- Only genuinely entering items take pooled slots.
+
+**Future spec / tests must cover (not implementation in S1.1):**
+- Stable, unique logical keys (`keyExtractor`) vs positional fallback when absent.
+- Reorder, insert and delete above/inside the window; item **type** changes; section moves; `crossSectionRecycling` on/off and pool-key semantics (`KB-028`).
+- Sticky headers/footers and supplementary cells that participate in or are excluded from slot sync.
+- **Invariants:** no duplicate live slots per `dataKey` (cf. `SC-03`, `CF-002`); correct behaviour when Phase 4 trims the pool; `dataKeyToSlot` consistency after overflow.
+- **Performance:** measure rebind count and render work before/after on a representative feed (storefront-style); benefit is empirical, not assumed.
+- Characterization tests first; repair the example `SlotManager` unit harness (`CF-036`).
+- **Non-goals:** this item reduces unnecessary rebinds; it does **not** approve a continuity guarantee for item-local state (maintainer decision, 2026-11-24). `RV-03a` C2/C3 stay characterization only.
+
+### B3.6 Recycling-aware item state hook (B-recycling-state-hook)
+
+**Surfaced during:** Stage 1 KB correction S1.1 (2026-11-23).
+
+**Decision (maintainer, 2026-11-23):**
+- Option A: Riff preserves slot-owned React identity across rebinds and does not reset consumer state, like FlashList v2. Whether a consumer subtree is reused follows React type and key reconciliation.
+- Item-scoped state is the consumer's responsibility. Riff does **not** provide item-state isolation today.
+- See `docs/engineering/constraints.md` #2, `KB-003`, `CF-001` and `RV-03a`.
+
+**Problem:** consumers have no Riff-provided way to reset item state on rebind. `CF-001` makes this broader than in FlashList: an insert or delete above the window rebinds every shifted slot (`D-09`).
+
+**Scope:**
+- **Opt-in only.** Riff's default recycling behaviour stays option A (no automatic consumer resets).
+- **API shape is a proposal, not approved:** e.g. `useRecyclingState(initial, deps, onReset?)`. Prior art: FlashList v2, Legend List. Final naming and signature need a spec review.
+- A **rebind signal** derived from slot `dataKey` / item identity (exact mechanism TBD in spec).
+- Item-keyed roots inside `renderItem` remain a supported alternative with no hook.
+
+**Future spec must define:**
+- Reset **trigger** (rebind vs item-id change vs both); **deps** semantics; when reset state is visible (no post-paint flash — align with constraints #2 pattern 2).
+- Rapid successive rebinds; interaction with item-keyed roots (hook should no-op or compose cleanly).
+- **Acceptance:** with the hook used as documented, item-specific state must not appear for the wrong item (`RV-03a` I3).
+
+**Needs:** spec + tests before implementation. Stage 2 or later.
+
+**Also:** move consumer guidance from `docs/engineering/constraints.md` into the README how-to when Run 3/README work allows. Root README pool/recycle wording corrected in S1.1 final (`CF-054`, `DD-23` addressed in docs).
+
+> **Run 2B planning note.** B3.6 has no hard dependency on B1.16; it supports the current slot-reuse behavior. They interact (B1.16 changes how often rebinds occur) and should be coordinated, not sequenced.
+
+### B3.7 Comprehensive test cases per list type (B-test-matrix)
+
+**Surfaced during:** Stage 1 (maintainer request, 2026-11-23).
+
+**Goal:** a written, reviewable test-case catalogue per list type. **Do not duplicate** `cpp/tests/TEST_CATALOG.md` / `LIST_LAYOUT_SPEC.md` wholesale — cross-reference them and add only missing Riff-specific oracles. Use [`docs/engineering/validation.md`](engineering/validation.md) and Stage 3 validation-roadmap material as the known-red baseline input.
+
+**Each catalogue entry (vertical list first) should include:**
+- Stable **case ID** and links to KB evidence (`KB-`, `CF-`, `RV-`, `SC-`, backlog item).
+- **Expected behaviour** and **oracle** (assertion or log pattern).
+- **Test layer:** C++ unit, JS unit, React integration, Fabric/native simulator, device, performance — as applicable.
+- **Setup** and **command/procedure** (e.g. `yarn test:cpp --gtest_filter=…`, example screen, temporary debug flags — noting "no committed source change" for RVs).
+- **Status:** existing/passing, known-red, missing, stale, or **not run** (planned `RV`/`SC` are inputs, never recorded as executed).
+- **Evidence slot:** path to log capture or "none" until run.
+
+**Order:**
+1. **Vertical list first** (current focus). Seed it from:
+   - the KB's runtime and static checks (`RV-01`–`RV-04`, `RV-18`, `SC-nn`);
+   - the `RV-03a` state-reuse cases; `RV-03b` MVC ordering;
+   - B1.15 (MVC flag) and B1.16 (retention by key);
+   - `CF-017` / `RV-02` (measure-ahead);
+   - `cpp/tests/LIST_LAYOUT_SPEC.md` and `TEST_CATALOG.md`.
+2. Then, as each is picked up: H sub-container sections, grid, masonry, flow, compositional, and the JS layouts. These stay in the background until reached.
+
+**Notes:**
+- Mark each case as existing, missing or stale.
+- Record the known-red baseline (`docs/engineering/validation.md`), and keep the existing test evidence.
+- Planned `RV`/`SC` items are inputs, not results. None has been run as runtime verification.
+
+### B4.22 Verify H-section stability and identify what provides it (B-hsection-stability-verify)
+
+**Surfaced during:** Stage 1 KB correction S1.1 (2026-11-23). See `CF-047`, `COQ-18`, `RV-15`, `KB-062a` and `KB-099`.
+
+**Context:**
+- B1.1 (`ba9869b`, 2026-05-21) removed `ceil` and the 2 pt hysteresis, plus the iOS gesture busy-guard, because its Yoga injection made them redundant.
+- `44f3014` (2026-06-01) reverted the injection but not those removals.
+- **Maintainer observation, not an automated runtime verification** (2026-11-23): H sections work without losing scroll gestures.
+- Content-size and frame fixes from before B1.1 are still present: `5e847f3`, `a34d675`, `9606b06` (frame clamp) and `d87abc6` (scroll-axis-only `contentSize` writes).
+
+**To do:**
+1. **Observe (not verify by default):** on device with H-sub logs, run CompositionalLab and StorefrontDemo. Capture **gesture/scroll traces** (wrapper height, `contentSize`, pan state, deceleration) for: horizontal pan, bounce, deceleration, gesture interruption, repeated pans, and **cross-axis** V scroll while an H section is active.
+2. **Automated checks:** UI or integration tests with explicit assertions on those traces (pan must not cancel spuriously; scroll offset must remain coherent). Maintainer observation alone does not close this item.
+3. **Investigation (separate from "currently works"):** identify which guards/fixes provide stability — optionally disable one gate at a time in an **isolated disposable build** (not in the Stage 1 tree). Candidates: pre-B1.1 fixes (`5e847f3`, `a34d675`, `9606b06`, `d87abc6`); `KB-099` gates. Do **not** reinstate reverted B1.1 mechanisms without evidence.
+4. Resolve `COQ-18` from evidence. Fix stale B1.1 comments (`DD-01`, `DD-02`) when the mechanism story is clear.
+
+## Appendix: alias index
+
+Bare `B1.3` is ambiguous (four tasks); use the occurrence-qualified aliases below or `BACKLOG-ID-MAPPING.csv`.
+
+| Alias / old token | Canonical ID |
+|---|---|
+| ASDL-011 | SDD-S1 |
+| ASDL-005 | SDD-S4a |
+| ASDL-007 | V-04 |
+| V-LINT | V-06 |
+| V-CI | V-07 |
+| V-RT | V-08 |
+| V-NATIVE-DOC | V-09 |
+| V-KBCHK | V-10 |
+| B1.3 (pending rename, L33) | B1.3-rename |
+| F1.1 | B2.1 |
+| F1.2 | B2.2 |
+| F1.2b | B2.3 |
+| F1.2c | B2.4 |
+| H-6 | B2.6 |
+| F4.1 | B6.1 |
+| F4.2 | B6.2 |
+| F4.3 | B6.3 |
+| F4.4 | B6.4 |
+| L-5 | B7.5 |
+| L-6 | B7.5 |
+| F5.1 | B9.1 |
+| F5.2 | B9.2 |
+| B-pre83-measureahead | B1.11 |
+| B-api-drift-defense | B1.13 |
+| B-uicollectionview-spike | B1.13d |
+| B5.4 | DOCDEBT-01 |
+| B0.4.4 | B0.4 |
+| L-7 | B1.1 |
+| L-1 | B1.2 |
+| L-2 | B1.2 |
+| L-3 | B1.2 |
+| B1.3 (completed, L1077) | B1.3-hmvc |
+| F3.6 | B2.5 |
+| B-pre83-pool | UR-01 |
+| B-cascade-investigation | UR-02 |
+| V-EVID | V-05 |
+| DOCDEBT-comments | DOCDEBT-01 |
+| DOCDEBT-meta | DOCDEBT-02 |
+| DOCDEBT-docs | DOCDEBT-03 |
+| Roadmap S3a (V-02 part) | V-02 |
+| Roadmap S3a (evidence-template part) | V-05 |
+| B-mvc-flag | B1.15 |
+| B-slot-retention-by-key | B1.16 |
+| B-recycling-state-hook | B3.6 |
+| B-test-matrix | B3.7 |
+| B-hsection-stability-verify | B4.22 |
+| B5.2 (README part) | SDD-S1.4 |
+| B5.2 (benchmarks/FlashList part) | B5.2b |
+| B5.2 (glossary part) | B5.2c |
+| B1.3 (decision-section/exec-order mentions) | B1.3-rename |

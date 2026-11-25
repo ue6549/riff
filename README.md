@@ -58,17 +58,21 @@ Riff exposes two knobs (a desired range and a hard ceiling) plus an optional mea
 - **Mounted ceiling** (`mountedWindowSize`, default 2× viewport): a *cap on the render range itself*, not a separate concentric ring. If `renderMultiplier` would produce a range wider than `mountedWindowSize × vpHeight`, the range is trimmed symmetrically around the visible midpoint. At default values the cap aligns with the desired range and rarely fires; it primarily guards against aggressive `renderMultiplier` tuning and exposes a single knob the system can shrink under memory pressure without overriding the consumer's prefetch intent.
 - **Slot pool** (`recyclePoolSize`, per item type, default auto): when a slot leaves the render range it is *not* immediately unmounted — it goes into a per-`getItemType` LIFO pool with `Activity=hidden`, keeping its Fiber alive. The default pool size auto-tracks the current render range each sync — formula `max(renderRangeSize, maxHWindow × 2, 8)`. Real unmount happens only when the pool fills past `recyclePoolSize` (per type): the oldest slot is removed and React drops the Fiber.
 
-When an item re-enters the render range, if its data key still owns a pool slot it returns as a prop update — zero cold-mount cost, original Fiber and state preserved. If the pool slot was evicted or recycled to a different item, it remounts as a fresh Fiber.
+When an item re-enters the render range while still bound on its **active** slot (`dataKeyToSlot`, Case A), it updates in place — no cold mount on the outer cell. Items that left the window normally take a LIFO pooled slot (Case B) or a new mount (Case C). Phase 2 clears `dataKey → slot` when a slot is released, even if the Fiber stays in the pool.
 
 **First paint:** `initialNumToRender` (default 10) controls how many items are mounted before the viewport size is known. Set it to the minimum needed to fill the visible screen — typically 3–5 items — to get the first paint on screen as fast as possible. Once the container reports its size, the full windowed range takes over.
 
 In our test bench, Riff's React tree at any given moment during scroll has an average of 14 active components on a homepage page (bench data). Keeping the tree O(window size) is the root cause of Riff's 2× memory advantage.
 
-### 5. React-level identity within the pool — brief scroll-off preserves state
+### 5. React-level identity within the pool
 
-Riff tracks the mapping from data identity (`keyExtractor` result) to slot key. When an item returns to the window after briefly scrolling off, it is routed back to its own slot — same React Fiber, same `useState`, same `useRef`, in-flight animations are still running. This is different from slot-based recycling where a returning item may land in a different slot.
+Riff tracks `dataKey → slotKey` only while a slot remains in the **active** map. **Case A:** the item is still bound to its mapped active slot — same outer Fiber, prop update only (consumer subtree reuse follows React reconciliation).
 
-**Example:** An expandable product card with `isExpanded = true` scrolls off briefly. In Riff it returns expanded, because it gets its own slot back. Items that scroll far enough to be evicted from the pool remount fresh on re-entry — an external store (Zustand, Redux) is needed for state that must survive full eviction, as with any virtual list.
+**Case B (pool recycle):** a returning item normally takes a LIFO pooled slot of matching type and is **rebound**. Riff does **not** reset consumer `useState` / `useRef`. The new item's props are passed to a reused subtree; item-scoped state is the consumer's responsibility (reset on item change, item-keyed roots, or lifted state). See [`docs/engineering/constraints.md`](docs/engineering/constraints.md) § constraint #2.
+
+**Case C (pool miss):** a new `slot_n` is created — cold mount.
+
+Continuity is **not guaranteed:** Phase 2 removes the `dataKey → slot` entry when a slot leaves the active set, even when the slot is pooled. A returning item might coincidentally receive the same Fiber, but that is not a product guarantee. Eviction and pool overflow discard slots entirely.
 
 ### 6. No fixed heights, no fixed widths — Yoga is always the authority
 
@@ -297,9 +301,11 @@ The React tree is bounded by a **desired range**, a **hard ceiling on that range
 
 **Pool hit vs miss when an item re-enters the render range:**
 
-- **Pool hit (same data key):** same React Fiber → prop update only, zero cold-mount cost. `useState` and `useRef` survive.
-- **Pool hit (recycled slot of matching type):** Fiber reused, props replaced with new data. Cell-internal state is reset unless the consumer opts into a recycling pattern.
-- **Pool miss:** fresh mount.
+- **Case A (still on active map):** the item is still bound via `dataKeyToSlot` on its active slot — in-place prop update, no cold mount on the outer cell.
+- **Case B (LIFO pool, matching type):** a pooled slot is popped and rebound to the item. The outer cell Fiber is reused; `renderItem` runs with the new data. Consumer-local state is **not** reset by Riff — handle item changes in the row, use an item-keyed root inside `renderItem`, or lift state by item ID ([`constraints.md`](docs/engineering/constraints.md) #2).
+- **Case C (pool miss):** a new `slot_n` is created — cold mount.
+
+Released slots do **not** keep a `dataKey → slot` mapping while pooled (SlotManager Phase 2).
 
 **First paint:** `initialNumToRender` (default 10) controls how many items mount before the viewport size is known. Set it to the fewest items needed to fill the visible screen — typically 3–5 — for the fastest cold start. Once the container reports its size, the windowed range takes over.
 
@@ -355,13 +361,13 @@ The render window paints cells; the **prefetch window** is a wider band, outside
 - The range arithmetic is synchronous on the scroll path. The entering / leaving loops (which call `keyExtractor` for each item in the diff) are deferred to `setImmediate` so they never block a scroll frame. Coalescing is built in — if a new scroll tick lands before the previous callback ran, the pending callback is cancelled and replaced.
 - `onEvict` only fires after `onPrefetch` has fired at least once (it diffs against the prior prefetch range, so there's nothing to evict on first paint).
 
-**Why this matters.** On a typical product grid, the user fling-scrolls past one viewport in ~250 ms but image network round-trips are 200–500 ms. Without prefetch, every cell first paints with a placeholder, then the image arrives 1–2 frames late. With `prefetchAhead=12`, image requests start 12 viewport-heights before the cell mounts — by the time the cell paints, the cached `Image` source is hot. Combined with Riff's pool retention, scroll-back is instant: cells return from the pool with state preserved *and* their images already decoded.
+**Why this matters.** On a typical product grid, the user fling-scrolls past one viewport in ~250 ms but image network round-trips are 200–500 ms. Without prefetch, every cell first paints with a placeholder, then the image arrives 1–2 frames late. With `prefetchAhead=12`, image requests start 12 viewport-heights before the cell mounts — by the time the cell paints, the cached `Image` source is hot. Combined with Riff's pool retention, scroll-back often reuses pooled Fibers (Case B) without a cold mount; consumer state is not reset by Riff (option A), and prefetched images may already be decoded.
 
 **Tuning.** Default `prefetchAhead=12` is a generous lead — appropriate for image-heavy feeds where the network is the dominant latency. Drop it for data-light pages (text-only lists where loading doesn't dominate) to reduce key-iteration work. Increase it for very long-form content where the user typically scrolls in large jumps. Set to `0` for fully static data where there's nothing to prefetch.
 
-### React-level identity — state survives brief scroll-off
+### React-level identity — option A reuse (no continuity guarantee)
 
-`keyExtractor` output maps to a slot key in `SlotManager.dataKeyToSlot`. When an item returns while its slot is still in the pool, it is routed back to its exact slot — same React Fiber, same `useState`, same `useRef`, in-flight animations still running. An item that scrolls far enough to exhaust its pool slot remounts fresh on re-entry. State that must survive full eviction requires an external store, as with any virtual list.
+`keyExtractor` keys map to slot keys in `SlotManager.dataKeyToSlot` **only while the slot is active**. Case A is an in-place update on that binding. After release, Phase 2 clears the mapping even if the Fiber is pooled; a returning item normally gets Case B (LIFO rebind) or Case C (cold mount). Riff does **not** reset consumer `useState` / `useRef` on rebind — item-scoped state is the consumer's responsibility ([`constraints.md`](docs/engineering/constraints.md) #2). State that must survive eviction or arbitrary slot assignment requires an external store, as with any virtual list.
 
 ### Supplementary views — per-section headers and footers
 
@@ -501,7 +507,7 @@ Before tracing through the flows, here are the key objects — what each one is,
 | Entity | Layer | Role |
 |---|---|---|
 | `CollectionView` | JS / React | React component. Maintains render window, drives data→slot mapping via SlotManager, calls C++ via JSI on scroll. |
-| `SlotManager` | JS | Maps `keyExtractor` keys to stable React slot keys. Manages the per-type pool of idle Fibers. Determines whether a returning item gets its own slot back (Case A), a recycled slot (Case B), or a new mount (Case C). |
+| `SlotManager` | JS | Maps `keyExtractor` keys to stable React slot keys while slots are active. Manages the per-type LIFO pool of idle Fibers. Returning items: Case A (still bound on the active map), Case B (pool rebind), or Case C (new mount). |
 | `NativeCollectionViewModule` | C++ / JSI | The JS-callable surface of the C++ layer. Every LayoutCache operation JS needs — `processScroll`, `invalidateFrom`, `scrollTo*`, cache lifecycle — is exposed here as a direct C++ function call. |
 | `LayoutCache` | C++ | Central position store. One `LayoutAttributes` entry per item (frame, alpha, `CATransform3D`, zIndex, sizingState). Every write increments a version counter. Read by ShadowNode, written by layout engines. |
 | Layout engine | C++ | Implements `prepare()` (called on data/size change) and `layoutAttributes()` (called per scroll frame for dynamic layouts). Also `applyMeasurements()` (cascades height corrections) and `invalidateFrom()` (recomputes tail on mutation). |
@@ -687,8 +693,8 @@ JS thread
 
   [F]  React reconciliation runs inside transition
   [R]  SlotManager.sync():
-  [R]    Case A — item key in dataKeyToSlot → same slot, prop update, Fiber preserved
-  [R]    Case B — slot in type pool → recycled slot, prop update
+  [R]    Case A — dataKey still in dataKeyToSlot (active map) → same slot, prop update
+  [R]    Case B — LIFO pool slot of matching type → rebind; Fiber reused, no Riff state reset
   [F]    Case C — no slot → new React mount
 
   [R]  layout.prepare(containerSize, newData) via JSI → C++
