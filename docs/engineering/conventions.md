@@ -136,7 +136,7 @@ change description or review note; the template and the legacy register are in
 
 [`policy-decisions.md`](policy-decisions.md) holds the decision register (PD-01 to PD-17) and the approval bundles. Rules move to
 `APPROVED_MANUAL` or `APPROVED_AUTOMATED` only when the maintainer accepts the reviewed rule text for a bundle. The first substantive approval
-review is intended to finish before the first production-code SDD change (PD-01).
+review is intended to finish before the first production-code SDD change (PD-01): the rules that apply to that change must be formally accepted first. The absence of CI or a checker does not make an approved rule optional (§2: an approved `MUST` binds through review).
 
 ## 10. Required examples
 

@@ -1,6 +1,6 @@
 # Riff
 
-Riff is a list and collection view library for React Native's New Architecture (Fabric). Its layout engine is written in C++ and runs inside Fabric's ShadowNode layout pass. Each section can have its own independent layout (list, grid, masonry, flow, horizontal carousels, or a scroll-driven custom layout) inside one scroll container that shares one layout cache, one windowing budget and one slot pool. The React component is exported as `Riff`.
+Riff is a list and collection view library for React Native's New Architecture (Fabric). Its layout engine is written in C++: JS calls it through JSI during render, and Fabric's ShadowNode layout pass feeds measured sizes back into it ([constraint #4](docs/engineering/constraints.md); traced for the vertical list, other layout families unverified). Each section can have its own independent layout (list, grid, masonry, flow, horizontal carousels, or a scroll-driven custom layout) inside one scroll container that shares one layout cache, one windowing budget and one slot pool. The React component is exported as `Riff`.
 
 > **Status: pre-release (v0.1.0), iOS only.** The package is not published to npm (`package.json` has `"private": true`). No CI exists, one C++ test is known-red, and scrolling, gesture and device behaviour is verified only manually. See [validation status](docs/engineering/validation.md). Performance figures in this README are historical measurements from one device and have **not** been reproduced at the current revision.
 
@@ -60,9 +60,9 @@ This is Riff's equivalent of `UICollectionViewCompositionalLayout` — describe 
 
 ### 2. C++ layout engine — the scroll hot path is native
 
-Riff's layout engine runs in C++, inside Fabric's ShadowNode layout pass. During scroll, all position computation, spatial querying, and render-range calculation happens in C++ before any result reaches JS. JS receives a small JSI result object — scalar range bounds (`renderFirst/Last`, `visibleFirst/Last`, `cacheVersion`) plus a flat double array of frames for the rendered range (4 floats per item) — no `LayoutAttribute` struct copies, no per-item bridge crossings. React reconciliation fires only when the render window boundary moves or content size changes; on steady-state scroll through a fully-measured list, JS executes fewer than 10 operations per frame.
+Riff's layout engine is written in C++. By design, position computation, spatial querying and render-range calculation happen in C++ (JS calls it through JSI during render; the ShadowNode layout pass feeds Yoga measurements back), and only the result reaches JS. Source-traced for the vertical list; other families are unverified ([constraint #4](docs/engineering/constraints.md), `KB-005`). JS receives a small JSI result object — scalar range bounds (`renderFirst/Last`, `visibleFirst/Last`, `cacheVersion`) plus a flat double array of frames for the rendered range (4 floats per item) — no `LayoutAttribute` struct copies, no per-item bridge crossings. By design, React reconciliation is meant to fire only when the render window boundary moves or content size changes. The earlier estimate of "fewer than 10 JS operations per frame" on steady-state scroll was not measured and has not been reproduced; treat it as a design goal, not a guarantee.
 
-In our test bench (dummy e-commerce-like widgets, ~40 React nodes per card, iPhone 15 Pro), both Riff and FlashList achieve ~100% JS idle during scroll. In that historical bench the difference showed in CPU usage (about 2× lower for Riff) and memory (about 2× lower), not raw FPS. The CPU gap comes from less React work per frame: no reconciliation on stable scroll, no per-item JS layout math.
+In our test bench (dummy e-commerce-like widgets, ~40 React nodes per card, iPhone 15 Pro), both Riff and FlashList achieve ~100% JS idle during scroll. In that historical bench the difference showed in CPU usage (about 2× lower for Riff) and memory (about 2× lower), not raw FPS. The CPU gap is attributed to less React work per frame (not isolated by a separate measurement): no reconciliation on stable scroll, no per-item JS layout math.
 
 ### 3. Scroll-driven per-frame layout engine — 3D carousels, radial arcs, parallax
 
@@ -97,9 +97,9 @@ Continuity is **not guaranteed:** Phase 2 removes the `dataKey → slot` entry w
 
 ### 6. No fixed heights, no fixed widths — Yoga is always the authority
 
-Riff never requires `itemHeight`, `getItemLayout`, or any upfront size declaration. Consumer-provided sizes are estimates that seed first-frame positioning. Yoga measures actual rendered content during Fabric's layout pass; the ShadowNode diffs measured vs estimated sizes, applies corrections through the C++ layout engine, and updates native frames — all within the same Fabric commit, with no visible scroll-offset jump.
+Riff never requires `itemHeight`, `getItemLayout`, or any upfront size declaration. Consumer-provided sizes are estimates that seed first-frame positioning. Yoga measures actual rendered content during Fabric's layout pass; the ShadowNode diffs measured vs estimated sizes, applies corrections through the C++ layout engine, and updates native frames, by design within the same Fabric commit (source-traced for the vertical list). That the viewport never visibly jumps is a runtime/device property that is **not verified**; deltas of 0.5 pt or less are deliberately not applied (`KB-099`), and the runtime checks are tracked as `RV-03b` and `RV-01` in the KB.
 
-Providing accurate estimates does matter: a good `estimatedItemHeight` means the first-frame spatial query returns the correct visible range, fewer correction cycles run during initial scroll, and LayoutCache version churn is minimised (fewer corrections = fewer JS re-renders triggered). But wrong estimates correct silently without layout artifacts.
+Providing accurate estimates does matter: a good `estimatedItemHeight` means the first-frame spatial query returns the correct visible range, fewer correction cycles run during initial scroll, and LayoutCache version churn is minimised (fewer corrections = fewer JS re-renders triggered). Wrong estimates are corrected after Yoga measures; whether that is free of visible artifacts (for example a stale render range or blank area after a large over-estimate, `COQ-01` / `RV-01`) has not been verified at runtime.
 
 This applies to both dimensions. A horizontal list item's width, a flow layout item's intrinsic width for bin-packing — Yoga measures both. FlashList's grid requires `numColumns` with uniform column widths; Riff's grid, masonry, and flow do not.
 
@@ -116,21 +116,21 @@ Sticky views are wrapped in `RNScrollCoordinatedView`, which receives the view's
 
 ### 8. MVC — insert, delete, move, resize with partial reflow
 
-Insert at index 50 in a 1000-item list: C++ `invalidateFrom(50)` recomputes only items 50–999. Delete at 200: only 200–999. Resize at 75 (via `invalidateItem`): only 75–999. The LayoutCache version counter ensures stale positions are never applied. MVC (maintain visible content position, opt-in via `maintainVisibleContentPosition`) keeps the item at the top of the viewport stable across all mutation types — inserts or deletes above the current scroll position do not shift what the user sees.
+Insert at index 50 in a 1000-item list: C++ `invalidateFrom(50)` is designed to recompute only items 50–999. Delete at 200: only 200–999. Resize at 75 (via `invalidateItem`): only 75–999. This is the intended partial-reflow behaviour; it has not been benchmarked at the current revision. The LayoutCache version counter ensures stale positions are never applied. MVC (maintain visible content position, opt-in via `maintainVisibleContentPosition`) is designed to keep the item at the top of the viewport stable across mutations, so inserts or deletes above the current scroll position do not shift what the user sees. Edge cases (deleted anchor, offset clamping, pending scroll target) are open (`COQ-15`), and the flag is not yet honoured consistently: at `7d2acbe` size-change MVC runs regardless of the prop, while the approved contract is that an omitted or `false` prop turns it off (backlog **B1.15**, `KB-053`).
 
 ### 9. `invalidateItem` — O(n − i) in-place cell resize
 
-When a cell changes height via a local `setState` (expand/collapse, image load resolving), call `ref.current.invalidateItem(section, index)` alongside the state update. Riff re-renders the *entire window* so Fabric re-measures every mounted cell, including the one that changed; then `applyMeasurements` records the new Yoga height and `invalidateFrom(i)` in C++ reflows only items from index `i` onward. FlashList requires an `extraData` change which re-renders the full list.
+When a cell changes height via a local `setState` (expand/collapse, image load resolving), call `ref.current.invalidateItem(section, index)` alongside the state update. Riff is intended to re-render the *entire window* so Fabric re-measures every mounted cell, including the one that changed; then `applyMeasurements` records the new Yoga height and `invalidateFrom(i)` in C++ reflows only items from index `i` onward. FlashList requires an `extraData` change which re-renders the full list.
 
 > **API truthfulness note:** today the `section` and `index` arguments to `invalidateItem` are accepted but unused — the call bumps an internal render-gen counter that invalidates the whole window, and the `i` passed to C++ `invalidateFrom` is determined by `applyMeasurements`, not by the caller. Whether a resized cell is then re-measured, and only the tail reflows, is not established ([constraint #3](docs/engineering/constraints.md), `CF-031`); `invalidateItem` is `@unstable`, and `extraData` is the documented reliable path. The API would be more honestly named `invalidateWindow()`. A future revision may either rename it or implement actual targeted invalidation; the call site stays the same.
 
 ### 10. Height correction without visible jump
 
-When an item's estimated height differs from Yoga's measured height, the ShadowNode reads the delta, runs the layout engine's `applyMeasurements`, updates LayoutCache positions, and sets corrected native frames — all in one Fabric commit. The scroll offset is not touched; content below the corrected item shifts, but the viewport does not jump. For corrections above the fold, MVC absorbs the delta.
+When an item's estimated height differs from Yoga's measured height, the ShadowNode reads the delta, runs the layout engine's `applyMeasurements`, updates LayoutCache positions, and sets corrected native frames, by design in one Fabric commit. The measurement path does not itself set the scroll offset; content below the corrected item shifts, and the viewport is not intended to jump (not verified at runtime). For corrections above the fold, MVC is intended to absorb the delta, subject to the flag semantics tracked in **B1.15**.
 
 ### 11. Screen size and container size changes
 
-Rotation, keyboard appearance, split-screen resizing, pip: Riff re-runs `layout.prepare()` with the new container dimensions. All positions recompute. Items with intrinsic widths (flow layout items, free-width H-list cells) are re-measured by Yoga with the new available width. MVC keeps the visible content stable during the transition.
+Rotation, keyboard appearance, split-screen resizing, pip: Riff re-runs `layout.prepare()` with the new container dimensions. All positions recompute. Items with intrinsic widths (flow layout items, free-width H-list cells) are re-measured by Yoga with the new available width. MVC is intended to keep the visible content stable during the transition; this is contested (backlog **B7.6**: the backlog text says MVC only runs on mutations, the source runs size-change MVC always) and not verified on device.
 
 ### 12. Extensible layout engine — native C++ and JS/TS
 
@@ -264,15 +264,15 @@ Diverse widget types, 7 sections mixing V and H layouts. Riff's strongest page �
 
 ### No required dimensions — estimates only
 
-Pass `estimatedItemHeight` with any rough value (it does not need to be exact) and Riff enters **variable-height mode**: Yoga measures actual cell content after mount, the ShadowNode diffs measured vs estimated heights, runs corrections through the C++ engine, and updates native frames — all within one Fabric layout commit, with no visible scroll-offset jump. Without `estimatedItemHeight`, items are treated as a uniform 44 pt.
+Pass `estimatedItemHeight` with any rough value (it does not need to be exact) and Riff enters **variable-height mode**: Yoga measures actual cell content after mount, the ShadowNode diffs measured vs estimated heights, runs corrections through the C++ engine, and updates native frames, by design within one Fabric layout commit. A visible scroll-offset jump is not expected, but this is not verified at runtime. Without `estimatedItemHeight`, items are treated as a uniform 44 pt.
 
-This applies to every item type in the flat data array — regular items, headers, footers, supplementary views of any kind. Both dimensions are handled: height for vertical sections, width for horizontal sections and flow-layout items. You never need to know a cell's exact size in advance. The estimate only affects first-frame positioning accuracy; wrong estimates correct silently.
+This applies to every item type in the flat data array — regular items, headers, footers, supplementary views of any kind. Both dimensions are handled: height for vertical sections, width for horizontal sections and flow-layout items. You never need to know a cell's exact size in advance. The estimate only affects first-frame positioning accuracy; wrong estimates are corrected after measurement (artifact-free behaviour is unverified at runtime, `COQ-01`).
 
 **Impact of accurate estimates:** a good estimate means the first-frame spatial query returns the correct visible range, fewer correction cycles run during initial scroll, and LayoutCache version churn is minimised. Passing the right ballpark value is worth it; passing a wildly wrong value is not a layout-correctness problem, only a first-frame accuracy one.
 
 ### Minimum visible shift — height correction in one Fabric commit
 
-When Yoga measures a height that differs from the estimate, the correction loop runs entirely within the C++ ShadowNode's layout pass: delta detected → `applyMeasurements` cascades the LayoutCache → `updateStateIfNeeded` commits the corrected positions → native frames are set before the next UIKit display pass. The scroll offset is not touched; content below the corrected item shifts, but the viewport does not jump. For corrections above the fold, MVC (see below) absorbs the delta.
+When Yoga measures a height that differs from the estimate, the correction loop runs entirely within the C++ ShadowNode's layout pass: delta detected → `applyMeasurements` cascades the LayoutCache → `updateStateIfNeeded` commits the corrected positions → native frames are set before the next UIKit display pass. The measurement path does not itself set the scroll offset; content below the corrected item shifts, and the viewport is not intended to jump (not verified at runtime). For corrections above the fold, MVC (see below) is intended to absorb the delta (flag semantics: **B1.15**).
 
 ### Native compute — what the C++ layer handles
 
@@ -427,7 +427,7 @@ ref.current.apply(snap, setData);      // evicts stale heights, animates, commit
 
 ### MVC — Maintain Visible Content (opt-in)
 
-Enable with `maintainVisibleContentPosition={true}`. When items above the current scroll position are inserted, deleted, resized, or height-corrected, Riff adjusts the scroll offset by exactly the displaced amount. The item at the top of the viewport stays at the same visual position — no jump, no flash. MVC fires as part of the Fabric commit, before UIKit's next display pass.
+Enable with `maintainVisibleContentPosition={true}`. When items above the current scroll position are inserted, deleted, resized, or height-corrected, Riff adjusts the scroll offset by exactly the displaced amount. The item at the top of the viewport stays at the same visual position — no jump, no flash. MVC is designed to apply as part of the Fabric commit, before UIKit's next display pass. Until backlog **B1.15** lands, size-change MVC runs regardless of this prop at `7d2acbe`; the approved contract is that the prop gates both mutation and size-change MVC. Runtime behaviour is verified only manually, if at all.
 
 ### In-place cell resize — `invalidateItem`
 
@@ -435,9 +435,9 @@ When a cell changes its height via local state (`useState`, image load resolving
 
 ### Screen and container size changes
 
-When container dimensions change — rotation, keyboard appearance, split-screen, PiP — Riff calls `layout.prepare()` with the new container size. All positions recompute in C++. Items with intrinsic widths (flow-layout items, free-width H-list cells) are re-measured by Yoga against the updated available space. MVC keeps the visible content anchored during the transition.
+When container dimensions change — rotation, keyboard appearance, split-screen, PiP — Riff calls `layout.prepare()` with the new container size. All positions recompute in C++. Items with intrinsic widths (flow-layout items, free-width H-list cells) are re-measured by Yoga against the updated available space. MVC is intended to keep the visible content anchored during the transition (contested, **B7.6**; not verified on device).
 
-**Architectural difference:** because the layout pipeline is C++ with no JS involvement on the hot path, a container resize follows the same code path as a scroll event — `layout.prepare()` updates LayoutCache, the ShadowNode commits new positions, and native frames are applied without a JS re-render. There is no JS scheduling gap, no frame where the list shows the old geometry while JS catches up. For scroll-driven layouts that recompute transforms per tick, the new geometry is immediately reflected at the next scroll frame.
+**Design intent:** layout math lives in C++, and the ShadowNode commits positions that native code applies by Fabric tag. A container resize still reaches `layout.prepare()` from a JS render (`prepare` runs in a render-phase `useMemo`, `KB-005`), so it is **not** JS-free, and whether any frame shows stale geometry while JS catches up is not measured. Scroll-driven layouts that recompute transforms per tick are intended to reflect new geometry at the next scroll frame (runtime-unverified). Documentation drift of this kind is tracked under `CF-030` and DOCDEBT-03.
 
 ---
 
