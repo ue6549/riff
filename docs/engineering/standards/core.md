@@ -139,7 +139,7 @@ Prospective invariants (all PROPOSED; the shared-cache facts they build on are S
 |---|---|---|
 | CS-THR-01 | Document the required execution context of thread-affine operations. | MUST |
 | CS-THR-02 | Protect shared mutable state with an explicit synchronisation strategy. | MUST |
-| CS-THR-03 | A sequence of individually locked operations is **not** an atomic transaction. Hold one lock across a multi-step update or provide a batch API (as `setAttributesBatch` does). | MUST |
+| CS-THR-03 | A sequence of individually synchronised operations is **not** an atomic transaction. An operation whose invariant needs atomicity uses an explicitly defined mechanism that covers the whole transaction: a mutex-protected transaction or batch API (as `setAttributesBatch` does), a correctly designed atomic operation, a serial executor or queue with real confinement, or another mechanism where technically justified. A mutex is one option, not the requirement, and holding one across a large multi-step operation is not automatically safe. State the invariant and weigh lock scope and ordering (CS-THR-04), reentrancy, callbacks under the lock (CS-THR-05), object lifetime, and the correctness of the entire transaction. | MUST |
 | CS-THR-04 | Define lock ownership and lock order when more than one lock exists. | MUST |
 | CS-THR-05 | Do not invoke arbitrary callbacks while holding a lock. | MUST |
 | CS-THR-06 | Do not block the main thread waiting for JS or native work. | MUST JUSTIFY |
