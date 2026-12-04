@@ -1,5 +1,6 @@
 #include "ListLayout.h"
 
+#include <cmath>
 #include <sstream>
 #include <stdexcept>
 
@@ -46,6 +47,40 @@ namespace rncv {
 using namespace facebook;
 using namespace facebook::jsi;
 
+static double sanitizeDim(double v, double fallback = 0.0) {
+  if (!std::isfinite(v)) return fallback;
+  return std::max(0.0, v);
+}
+
+static double estimatedPrimarySize(const ListLayoutParams& p, int i) {
+  if (!p.itemHeights.empty() && i < static_cast<int>(p.itemHeights.size())) {
+    return sanitizeDim(p.itemHeights[i], sanitizeDim(p.itemHeight));
+  }
+  return sanitizeDim(p.itemHeight);
+}
+
+static double primarySizeFromCache(
+    const ListLayoutParams& p,
+    int i,
+    const std::string& key,
+    bool horizontal,
+    const LayoutCache& cache,
+    const std::optional<LayoutAttributes>& existing) {
+  if (existing) {
+    if (existing->sizingState == SizingState::Measured) {
+      return horizontal ? existing->frame.width : existing->frame.height;
+    }
+    return estimatedPrimarySize(p, i);
+  }
+  auto stashedSize = cache.getStashedMeasuredSize(key);
+  if (horizontal && stashedSize && stashedSize->width > 0.0) {
+    return stashedSize->width;
+  }
+  const double stashed = cache.getStashedHeight(key);
+  if (stashed > 0.0) return stashed;
+  return estimatedPrimarySize(p, i);
+}
+
 // ─── Construction ─────────────────────────────────────────────────────────────
 
 ListLayout::ListLayout(std::shared_ptr<LayoutCache> cache)
@@ -72,7 +107,8 @@ static std::string itemKey(const ListLayoutParams& p,
                             int i,
                             const std::string& prefix) {
   if (!p.keys.empty() && i < static_cast<int>(p.keys.size())) {
-    return p.keys[i];
+    const auto& k = p.keys[i];
+    if (!k.empty()) return k;
   }
   return prefix + std::to_string(i);
 }
@@ -372,7 +408,7 @@ bool ListLayout::applyMeasurements(
 
     auto it = newHeights.find(attr.key);
     if (it != newHeights.end()) {
-      double newSz    = it->second;
+      double newSz    = sanitizeDim(it->second, attr.frame.height);
       double sizeDiff = newSz - attr.frame.height;
       if (sizeDiff != 0.0) {
         attr.frame.height = newSz;
@@ -464,7 +500,7 @@ void ListLayout::invalidateFrom(
     for (int i = startIndex; i < p.itemCount; ++i) {
       const std::string key = itemKey(p, i, prefix);
       auto existing = _cache->getAttributes(key);
-      const double h = existing ? existing->frame.height : p.itemHeight;
+      const double h = estimatedPrimarySize(p, i);
       _scratch.sizingState  = existing ? existing->sizingState : SizingState::Placeholder;
       _scratch.key          = key;
       _scratch.index        = i;
@@ -602,15 +638,16 @@ double ListLayout::computeSection(const ListLayoutParams& p,
       ? 0  // unused for horizontal item sizing
       : (p.viewportWidth  - p.sectionInsetLeft - p.sectionInsetRight);
   const double crossStart = H ? p.sectionInsetTop : p.sectionInsetLeft;
-  const double primaryInsetStart = H ? p.sectionInsetLeft : p.sectionInsetTop;
-  const double primaryInsetEnd   = H ? p.sectionInsetRight : p.sectionInsetBottom;
+  const double itemSpacing = sanitizeDim(p.itemSpacing);
+  const double primaryInsetStart = sanitizeDim(H ? p.sectionInsetLeft : p.sectionInsetTop);
+  const double primaryInsetEnd   = sanitizeDim(H ? p.sectionInsetRight : p.sectionInsetBottom);
 
   // For horizontal: estimated cross-axis height for items; headers/footers span full cross extent.
   const double hEstH  = p.estimatedCrossAxisHeight;               // item cross estimate
   const double hHdrH  = hEstH + p.sectionInsetTop + p.sectionInsetBottom; // header/footer cross span
 
   double primary = startPrimary;
-  double bgStartPrimary = startPrimary; // updated to after-header once header is emitted
+  double bgStartPrimary = startPrimary;
 
   // ── Separator prototype ───────────────────────────────────────────────────
   LayoutAttributes sep;
@@ -662,7 +699,6 @@ double ListLayout::computeSection(const ListLayoutParams& p,
                   _scratch.key.c_str(), _scratch.supplementaryKind.c_str(), _scratch.section,
                   _scratch.frame.x, _scratch.frame.y, _scratch.frame.width, _scratch.frame.height);
     primary += p.headerHeight;
-    bgStartPrimary = primary;
   }
 
   // Gap: primary inset start (between header edge and first item edge)
@@ -683,19 +719,17 @@ double ListLayout::computeSection(const ListLayoutParams& p,
       _scratch.index     = i;
       _scratch.flatIndex = p.flatIndexBase + i;
       if (H) {
-        // Preserve previously measured dimensions from stash (survives clear()).
-        // "w to w, h to h": stashedSize->width → frame.width (primary), ->height → frame.height (cross).
         auto stashedSize = _cache->getStashedMeasuredSize(key);
-        const double itemW = (stashedSize && stashedSize->width  > 0.0) ? stashedSize->width  : p.itemHeight;
-        const double itemH = (stashedSize && stashedSize->height > 0.0) ? stashedSize->height : hEstH;
+        const double itemW = sanitizeDim(
+            (stashedSize && stashedSize->width > 0.0) ? stashedSize->width : p.itemHeight);
+        const double itemH = sanitizeDim(
+            (stashedSize && stashedSize->height > 0.0) ? stashedSize->height : hEstH, hEstH);
         _scratch.sizingState = (stashedSize && stashedSize->width > 0.0 && stashedSize->height > 0.0)
             ? SizingState::Measured : SizingState::Placeholder;
         _scratch.frame = { primary, crossStart, itemW, itemH };
-        primary += itemW + p.itemSpacing;
       } else {
         _scratch.sizingState = SizingState::Measured;
-        _scratch.frame = { crossStart, primary, crossContent, p.itemHeight };
-        primary += p.itemHeight + p.itemSpacing;
+        _scratch.frame = { crossStart, primary, crossContent, sanitizeDim(p.itemHeight) };
       }
       _cache->setAttributes(_scratch);
       if (i < 5 || i == p.itemCount - 1) {
@@ -703,67 +737,90 @@ double ListLayout::computeSection(const ListLayoutParams& p,
                       _scratch.key.c_str(), _scratch.section, _scratch.index,
                       _scratch.frame.x, _scratch.frame.y, _scratch.frame.width, _scratch.frame.height);
       }
+      primary += H ? _scratch.frame.width : _scratch.frame.height;
       if (p.emitSeparators && i < p.itemCount - 1) {
         sep.key = "separator-" + std::to_string(sectionIndex) + "-" + std::to_string(i);
         if (H) {
-          sep.frame.x = primary - p.itemSpacing; // item trailing edge (before spacing gap)
+          sep.frame.x = primary;
         } else {
-          sep.frame.y = primary - p.itemSpacing; // item bottom edge (before spacing gap)
+          sep.frame.y = primary;
         }
         _cache->setAttributes(sep);
+        primary += sanitizeDim(p.separatorHeight, 0.5);
+      }
+      if (i < p.itemCount - 1) {
+        primary += itemSpacing;
       }
     }
   } else {
-    // Per-item estimated sizes along primary axis (itemHeights[i] = primary estimate).
-    // For horizontal: height is also an estimate (hEstH); Yoga measures both.
-    int count = std::min(p.itemCount, static_cast<int>(p.itemHeights.size()));
-    for (int i = 0; i < count; ++i) {
+    // Per-item estimated sizes; indices beyond itemHeights fall back to itemHeight.
+    for (int i = 0; i < p.itemCount; ++i) {
       const std::string key = itemKey(p, i, prefix);
+      const double itemPrimary = estimatedPrimarySize(p, i);
       _scratch.key       = key;
       _scratch.index     = i;
       _scratch.flatIndex = p.flatIndexBase + i;
       if (H) {
-        // Preserve previously measured dimensions from stash (survives clear()).
         auto stashedSize = _cache->getStashedMeasuredSize(key);
-        const double itemW = (stashedSize && stashedSize->width  > 0.0) ? stashedSize->width  : p.itemHeights[i];
-        const double itemH = (stashedSize && stashedSize->height > 0.0) ? stashedSize->height : hEstH;
+        const double itemW = sanitizeDim(
+            (stashedSize && stashedSize->width > 0.0) ? stashedSize->width : itemPrimary);
+        const double itemH = sanitizeDim(
+            (stashedSize && stashedSize->height > 0.0) ? stashedSize->height : hEstH, hEstH);
         _scratch.sizingState = (stashedSize && stashedSize->width > 0.0 && stashedSize->height > 0.0)
             ? SizingState::Measured : SizingState::Placeholder;
         _scratch.frame = { primary, crossStart, itemW, itemH };
-        primary += itemW + p.itemSpacing;
       } else {
         _scratch.sizingState = SizingState::Placeholder;
-        _scratch.frame = { crossStart, primary, crossContent, p.itemHeights[i] };
-        primary += p.itemHeights[i] + p.itemSpacing;
+        _scratch.frame = { crossStart, primary, crossContent, itemPrimary };
       }
       _cache->setAttributes(_scratch);
-      if (i < 5 || i == count - 1) {
+      if (i < 5 || i == p.itemCount - 1) {
         RNCV_LIST_LOG("write key=%s kind=item section=%d index=%d frame=(%.1f,%.1f,%.1f,%.1f)",
                       _scratch.key.c_str(), _scratch.section, _scratch.index,
                       _scratch.frame.x, _scratch.frame.y, _scratch.frame.width, _scratch.frame.height);
       }
-      if (p.emitSeparators && i < count - 1) {
+      primary += H ? _scratch.frame.width : _scratch.frame.height;
+      if (p.emitSeparators && i < p.itemCount - 1) {
         sep.key = "separator-" + std::to_string(sectionIndex) + "-" + std::to_string(i);
         if (H) {
-          sep.frame.x = primary - p.itemSpacing;
+          sep.frame.x = primary;
         } else {
-          sep.frame.y = primary - p.itemSpacing;
+          sep.frame.y = primary;
         }
         _cache->setAttributes(sep);
+        primary += sanitizeDim(p.separatorHeight, 0.5);
+      }
+      if (i < p.itemCount - 1) {
+        primary += itemSpacing;
       }
     }
   }
 
-  // Undo trailing itemSpacing after last item (spacing is between items, not after)
-  if (p.itemCount > 0) primary -= p.itemSpacing;
-
   // Primary inset end: gap between last item edge and footer edge
   primary += primaryInsetEnd;
 
-  // ── Section background (decoration) ──────────────────────────────────────
-  // Frame covers the items area only (between header and footer).
-  // Content insets are applied in absolute visual coords (top/bottom → Y/height,
-  // left/right → X/width) so the windowed rect and ShadowNode positions are correct.
+  // ── Footer ────────────────────────────────────────────────────────────────
+  if (p.footerHeight > 0) {
+    _scratch.key               = prefix + "footer";
+    _scratch.section           = sectionIndex;
+    _scratch.index             = -1;
+    _scratch.flatIndex         = p.footerFlatIndex;
+    _scratch.isSupplementary   = true;
+    _scratch.supplementaryKind = "footer";
+    _scratch.sizingState       = SizingState::Measured;
+    _scratch.isDirty           = false;
+    if (H) {
+      _scratch.frame = { primary, 0, p.footerHeight, p.viewportHeight };
+    } else {
+      _scratch.frame = { crossStart, primary, crossContent, p.footerHeight };
+    }
+    _cache->setAttributes(_scratch);
+    RNCV_LIST_LOG("write key=%s kind=%s section=%d frame=(%.1f,%.1f,%.1f,%.1f)",
+                  _scratch.key.c_str(), _scratch.supplementaryKind.c_str(), _scratch.section,
+                  _scratch.frame.x, _scratch.frame.y, _scratch.frame.width, _scratch.frame.height);
+    primary += p.footerHeight;
+  }
+
   if (p.emitSectionBackground) {
     LayoutAttributes bg;
     bg.key            = "decoration-" + std::to_string(sectionIndex) + "-sectionBackground";
@@ -793,28 +850,6 @@ double ListLayout::computeSection(const ListLayoutParams& p,
     _cache->setAttributes(bg);
   }
 
-  // ── Footer ────────────────────────────────────────────────────────────────
-  if (p.footerHeight > 0) {
-    _scratch.key               = prefix + "footer";
-    _scratch.section           = sectionIndex;
-    _scratch.index             = -1;
-    _scratch.flatIndex         = p.footerFlatIndex;
-    _scratch.isSupplementary   = true;
-    _scratch.supplementaryKind = "footer";
-    _scratch.sizingState       = SizingState::Measured;
-    _scratch.isDirty           = false;
-    if (H) {
-      _scratch.frame = { primary, 0, p.footerHeight, p.viewportHeight };
-    } else {
-      _scratch.frame = { crossStart, primary, crossContent, p.footerHeight };
-    }
-    _cache->setAttributes(_scratch);
-    RNCV_LIST_LOG("write key=%s kind=%s section=%d frame=(%.1f,%.1f,%.1f,%.1f)",
-                  _scratch.key.c_str(), _scratch.supplementaryKind.c_str(), _scratch.section,
-                  _scratch.frame.x, _scratch.frame.y, _scratch.frame.width, _scratch.frame.height);
-    primary += p.footerHeight;
-  }
-
   // Inter-section gap: sits after footer, before the next section's leading strip.
   primary += p.sectionSpacing;
 
@@ -834,12 +869,20 @@ void ListLayout::computeSections(const std::vector<ListLayoutParams>& sections) 
   for (int s = 0; s < static_cast<int>(sections.size()); ++s) {
     RNCV_LIST_TRACE("computeSections section[%d]: itemCount=%d stashSize=%zu",
                     s, sections[s].itemCount, (size_t)0 /* stash size not exposed here */);
-    // Use computeSectionFromCache so the height stash is consulted after insert/delete.
-    // Fallback chain: cache hit → stash hit → p.itemHeights[i] → p.itemHeight (scalar).
-    // computeSection (fresh path) is no longer called here; it remains available for
-    // layout engines that explicitly need a cache-independent path (e.g. first layout
-    // with no stash — computeSectionFromCache handles that transparently via fallback).
     primary = computeSectionFromCache(sections[s], s, primary);
+  }
+  if (!sections.empty()) {
+    const auto& ref = sections[0];
+    const double cross = _horizontal
+        ? (ref.viewportHeight > 0 ? ref.viewportHeight : ref.estimatedCrossAxisHeight)
+        : ref.viewportWidth;
+    if (_horizontal) {
+      _cache->setContentExtent(primary, cross);
+    } else {
+      _cache->setContentExtent(cross, primary);
+    }
+  } else {
+    _cache->setContentExtent(0.0, 0.0);
   }
   RNCV_LIST_LOG("computeSections end totalContentPrimary=%.1f", primary);
 }
@@ -858,8 +901,9 @@ double ListLayout::computeSectionFromCache(const ListLayoutParams& p,
       ? 0  // unused for horizontal item sizing
       : (p.viewportWidth  - p.sectionInsetLeft - p.sectionInsetRight);
   const double crossStart = H ? p.sectionInsetTop : p.sectionInsetLeft;
-  const double primaryInsetStart = H ? p.sectionInsetLeft : p.sectionInsetTop;
-  const double primaryInsetEnd   = H ? p.sectionInsetRight : p.sectionInsetBottom;
+  const double itemSpacing = sanitizeDim(p.itemSpacing);
+  const double primaryInsetStart = sanitizeDim(H ? p.sectionInsetLeft : p.sectionInsetTop);
+  const double primaryInsetEnd   = sanitizeDim(H ? p.sectionInsetRight : p.sectionInsetBottom);
   const double hEstH  = p.estimatedCrossAxisHeight;
   const double hHdrH  = hEstH + p.sectionInsetTop + p.sectionInsetBottom;
 
@@ -915,7 +959,6 @@ double ListLayout::computeSectionFromCache(const ListLayoutParams& p,
     }
     _cache->setAttributes(_scratch);
     primary += p.headerHeight;
-    bgStartPrimary = primary;
   }
 
   primary += primaryInsetStart;
@@ -929,37 +972,11 @@ double ListLayout::computeSectionFromCache(const ListLayoutParams& p,
     const std::string key = itemKey(p, i, prefix);
     auto existing = _cache->getAttributes(key);
     auto stashedSize = _cache->getStashedMeasuredSize(key);
-    // Primary-axis size: cached → stashed → JS per-item heights → scalar estimate.
-    double sz;
-    const char* heightSource = "unknown";
-    if (existing) {
-      sz = H ? existing->frame.width : existing->frame.height;
-      heightSource = "cache";
-    } else {
-      if (H && stashedSize && stashedSize->width > 0.0) {
-        sz = stashedSize->width;
-        heightSource = "stash-size";
-      } else {
-        const double stashed = _cache->getStashedHeight(key);
-        if (stashed > 0.0) {
-          sz = stashed;
-          heightSource = "stash";
-        } else if (!p.itemHeights.empty() && i < static_cast<int>(p.itemHeights.size())) {
-          sz = p.itemHeights[i];
-          heightSource = "itemHeights";
-        } else {
-          sz = p.itemHeight;
-          heightSource = "scalar";
-        }
-      }
-    }
-    // Trace first 5 items per section (enough to catch estimate vs measured discrepancy).
+    double sz = sanitizeDim(primarySizeFromCache(p, i, key, H, *_cache, existing));
     if (i < 5) {
-      RNCV_LIST_TRACE("computeSectionFromCache s[%d][%d] key=%s source=%s sz=%.1f",
-                      sectionIndex, i, key.c_str(), heightSource, sz);
+      RNCV_LIST_TRACE("computeSectionFromCache s[%d][%d] key=%s sz=%.1f",
+                      sectionIndex, i, key.c_str(), sz);
     }
-    // Cross-axis size: preserve cached height for horizontal, then stashed measured
-    // size when cache was cleared, else estimate. Vertical uses crossContent.
     const double crossSz = H
         ? (existing && existing->frame.height > 0
             ? existing->frame.height
@@ -982,19 +999,21 @@ double ListLayout::computeSectionFromCache(const ListLayoutParams& p,
       _scratch.frame = { crossStart, primary, crossContent, sz };
     }
     _cache->setAttributes(_scratch);
-    primary += sz + p.itemSpacing;
+    primary += sz;
     if (p.emitSeparators && i < p.itemCount - 1) {
       sep.key = "separator-" + std::to_string(sectionIndex) + "-" + std::to_string(i);
       if (H) {
-        sep.frame.x = primary - p.itemSpacing;
+        sep.frame.x = primary;
       } else {
-        sep.frame.y = primary - p.itemSpacing;
+        sep.frame.y = primary;
       }
       _cache->setAttributes(sep);
+      primary += sanitizeDim(p.separatorHeight, 0.5);
+    }
+    if (i < p.itemCount - 1) {
+      primary += itemSpacing;
     }
   }
-
-  if (p.itemCount > 0) primary -= p.itemSpacing;
 
   primary += primaryInsetEnd;
 
@@ -1010,15 +1029,33 @@ double ListLayout::computeSectionFromCache(const ListLayoutParams& p,
     _maxSectionCrossHeight[sectionIndex] = sectionMaxCross;
   }
 
-  // ── Section background ─────────────────────────────────────────────────
-  // Content insets applied in absolute visual coords — same as computeSection.
+  // ── Footer ────────────────────────────────────────────────────────────────
+  if (p.footerHeight > 0) {
+    _scratch.key               = prefix + "footer";
+    _scratch.section           = sectionIndex;
+    _scratch.index             = -1;
+    _scratch.flatIndex         = p.footerFlatIndex;
+    _scratch.isSupplementary   = true;
+    _scratch.supplementaryKind = "footer";
+    _scratch.sizingState       = SizingState::Measured;
+    _scratch.isDirty           = false;
+    if (H) {
+      const double fH = p.viewportHeight > 0 ? p.viewportHeight : sectionMaxCross;
+      _scratch.frame = { primary, 0, p.footerHeight, fH };
+      if (fH > sectionMaxCross) sectionMaxCross = fH;
+    } else {
+      _scratch.frame = { crossStart, primary, crossContent, p.footerHeight };
+    }
+    _cache->setAttributes(_scratch);
+    primary += p.footerHeight;
+  }
+
   if (p.emitSectionBackground) {
     LayoutAttributes bg;
     bg.key            = "decoration-" + std::to_string(sectionIndex) + "-sectionBackground";
     bg.section        = sectionIndex;
     bg.index          = -1;
     if (H) {
-      // Horizontal: derive from best-known section cross extent, not stale cache.
       const double bgH = sectionMaxCross > 0 ? sectionMaxCross : hEstH;
       bg.frame = {
         bgStartPrimary + p.sectionBackgroundInsetLeft,
@@ -1041,27 +1078,6 @@ double ListLayout::computeSectionFromCache(const ListLayoutParams& p,
     bg.isDirty        = false;
     bg.alpha          = 1.0;
     _cache->setAttributes(bg);
-  }
-
-  // ── Footer ────────────────────────────────────────────────────────────────
-  if (p.footerHeight > 0) {
-    _scratch.key               = prefix + "footer";
-    _scratch.section           = sectionIndex;
-    _scratch.index             = -1;
-    _scratch.flatIndex         = p.footerFlatIndex;
-    _scratch.isSupplementary   = true;
-    _scratch.supplementaryKind = "footer";
-    _scratch.sizingState       = SizingState::Measured;
-    _scratch.isDirty           = false;
-    if (H) {
-      const double fH = p.viewportHeight > 0 ? p.viewportHeight : sectionMaxCross;
-      _scratch.frame = { primary, 0, p.footerHeight, fH };
-      if (fH > sectionMaxCross) sectionMaxCross = fH;
-    } else {
-      _scratch.frame = { crossStart, primary, crossContent, p.footerHeight };
-    }
-    _cache->setAttributes(_scratch);
-    primary += p.footerHeight;
   }
 
   primary += p.sectionSpacing;
@@ -1098,8 +1114,8 @@ void ListLayout::invalidateSectionsFrom(int fromSection,
     }
   }
 
-  // Reflow fromSection reading item sizes from cache, then full-recompute subsequent sections.
-  double primary = computeSectionFromCache(p0, fromSection, startPrimary);
+  // Reflow fromSection with fresh estimates, then stack subsequent sections.
+  double primary = computeSection(sections[fromSection], fromSection, startPrimary);
   for (int s = fromSection + 1; s < static_cast<int>(sections.size()); ++s) {
     primary = computeSection(sections[s], s, primary);
   }

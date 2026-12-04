@@ -2,6 +2,7 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
 const path = require('path');
 
 const libraryRoot = path.resolve(__dirname, '../');
+const defaultConfig = getDefaultConfig(__dirname);
 
 /**
  * Metro configuration for the example app.
@@ -20,7 +21,6 @@ const config = {
   resolver: {
     resolveRequest: (context, moduleName, platform) => {
       if (moduleName.startsWith('@riff/')) {
-        // Map @riff/<subpath> → <libraryRoot>/src/<subpath>
         const subpath = moduleName.slice('@riff/'.length);
         return context.resolveRequest(
           context,
@@ -33,4 +33,4 @@ const config = {
   },
 };
 
-module.exports = mergeConfig(getDefaultConfig(__dirname), config);
+module.exports = mergeConfig(defaultConfig, config);

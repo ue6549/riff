@@ -1,4 +1,10 @@
-#include "TestRunner.h"
+/**
+ * GridLayout unit tests.
+ *
+ * Catalog: cpp/tests/TEST_CATALOG.md
+ * Spec:    (not written yet — add GRID_LAYOUT_SPEC.md when matrix exists)
+ */
+#include <gtest/gtest.h>
 #include "../layouts/GridLayout.h"
 
 using namespace rncv;

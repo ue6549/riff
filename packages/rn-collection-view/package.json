@@ -24,7 +24,13 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "build": "bob build --target commonjs --target module && (tsc --declaration --emitDeclarationOnly --declarationDir lib/typescript --noEmitOnError false || true)",
-    "example": "yarn workspace CollectionViewExample"
+    "example": "yarn workspace CollectionViewExample",
+    "build:cpp": "cd cpp/tests && rm -rf build && mkdir build && cd build && cmake .. && cmake --build .",
+    "test:cpp": "yarn build:cpp && cd cpp/tests/build && ./rncv_tests",
+    "test:cpp:vlist": "yarn build:cpp && cd cpp/tests/build && ./rncv_tests --gtest_filter='ListLayout.*:ListLayoutIntegration.*:MVCCorrection.*'",
+    "test:cpp:list": "yarn test:cpp:vlist",
+    "test:cpp:grid": "cd cpp/tests/build && ./rncv_tests --gtest_filter='GridLayout.*'",
+    "test:cpp:quick": "cd cpp/tests/build && cmake --build . && ./rncv_tests --gtest_filter='ListLayout.*:ListLayoutIntegration.*:MVCCorrection.*'"
   },
   "keywords": [
     "react-native",

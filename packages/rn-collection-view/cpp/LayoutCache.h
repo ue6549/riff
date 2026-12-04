@@ -188,6 +188,10 @@ public:
 
   Size getTotalContentSize() const;
 
+  /** Layout engines set this after a full pass when attribute bounds under-report
+   *  content extent (e.g. sectionInsetBottom with no footer, empty sections). */
+  void setContentExtent(double width, double height);
+
   /** O(1) reverse lookup: section + within-section item index → cache key. */
   std::optional<std::string> getKeyForIndexPath(int section, int item) const;
   /** O(1) lookup: section index → its header's cache key (if a header exists). */
@@ -426,6 +430,8 @@ private:
   // section index → header key: O(1) lookup for scrollToSection.
   std::unordered_map<int32_t, std::string>          _sectionHeaderKey;
   Point                                             _scrollOffset{0, 0};
+  Size                                              _contentExtent{0, 0};
+  bool                                              _hasContentExtent = false;
 
   // Velocity tracking — updated by setScrollOffset on every native scroll tick.
   double _prevScrollPrimary      = 0.0;
