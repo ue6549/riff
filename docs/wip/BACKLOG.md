@@ -1,4 +1,8 @@
+> **FROZEN HISTORICAL SNAPSHOT — NOT THE SYSTEM OF RECORD.** The canonical backlog is [`docs/BACKLOG.md`](../BACKLOG.md) (approved 2026-11-25). Task IDs in this file are preserved through [`docs/BACKLOG-ID-MAPPING.csv`](../BACKLOG-ID-MAPPING.csv). Priorities, statuses and narratives below reflect the historical snapshot (working tree at `7d2acbe` plus Stage 1 additions) and must not be edited independently. Original content is unchanged; line numbers cited in review artifacts refer to this file before this notice was added (add 2 lines).
+
 # Riff — Consolidated Backlog
+
+> **Requires validation — not checked against the current code.** See [`README.md`](README.md) in this folder; verified knowledge is in [`../architecture/INDEX.md`](../architecture/INDEX.md).
 
 > Single source of truth for all remaining work. Replaces cursor-plan.md, ethereal-seeking-willow.md, PERF-PLAN.md, and perf-opti-claude.md (archived in `docs/archived-plans/`).
 
@@ -248,6 +252,56 @@ override fun layout(l: Int, t: Int, r: Int, b: Int) {
 
 **Cross-references:** part of B1.13 (drift defense umbrella); useful even if B-uicollectionview-spike concludes the bigger architectural move makes sense — the adapter pattern still applies to the smaller surface area in that world.
 
+### B1.15 Honour `maintainVisibleContentPosition` consistently (B-mvc-flag)
+
+**Surfaced during:** Stage 1 KB correction S1.1 (2026-11-23). See `KB-053`, `KB-053b`, `CF-011` and `COQ-10`.
+
+**State at `7d2acbe`:**
+- The prop is honoured for **mutation** MVC: JS calls `snapshotAnchor()` only when it is true (`CollectionView.tsx:1742`).
+- **Size-change** MVC is always on. B1.7 deliberately removed the `!_mvcEnabled` guard.
+- The C++ `_mvcEnabled` is set but never read, except in a trace.
+- The test `MVCDisabled_SnapshotAnchorIfNeeded_IsNoOp` asserts the pre-B1.7 behaviour and passes vacuously, because its anchor item never moves.
+
+**Maintainer decision (final, 2026-11-24; `COQ-10`, `KB-053` CONTRACT):**
+- JS default and **omitted prop** = `false` → mutation MVC **off**, size-change MVC **off**.
+- `maintainVisibleContentPosition={true}` → both **on**.
+- This intentionally changes current behaviour (size-change MVC is always on at `7d2acbe`). Approved; implementation remains future work.
+
+**Acceptance requirements (implementation + verification; do not implement in S1.1):**
+1. **Prop semantics:** correct behaviour when the prop is omitted, `false`, or `true`; document in JSDoc and README that `false`/omitted allows visible content to shift when measured heights settle.
+2. **Runtime prop changes:** toggling the prop on a mounted `CollectionView` updates MVC behaviour without stale anchors from the previous setting.
+3. **Default reconciliation:** align codegen spec default (`RNCollectionViewContainerNativeComponent.ts:75`, `true`) with the JS contract (`false`). Decide whether the native default is documentation-only, changed to `false`, or bridged at the JS boundary — record the choice in the implementation PR.
+4. **`_mvcEnabled` lifecycle:** verify initial `LayoutCache` state and that `setMVCEnabled` (`CollectionView.tsx:1723-1725`, currently in `useEffect`) cannot leave a window where `snapshotAnchorIfNeeded` runs with a stale flag (first layout after mount, rapid prop toggle). Consider sync before first `prepare` or a layout-time read if `useEffect` is too late.
+5. **Size-change gate:** restore `!_mvcEnabled` (or equivalent) in `snapshotAnchorIfNeeded()` (`LayoutCache.cpp:824-839`; callers `CollectionViewContainerShadowNode.cpp:583`, `CollectionSubContainerShadowNode.cpp:696`). H anchors stay JS-gated (`CollectionView.tsx:1742-1752`).
+6. **Scope of "disabled":** with MVC off, no anchor snapshot and no scroll **correction** from `computeCorrection` / `updateState:` — but measurement, Yoga deltas, cache updates, `applyMeasurements` and layout positioning continue unchanged. Tests must not conflate "no MVC jump" with "no layout".
+7. **Unit tests:** rewrite `MVCCorrectionTest.cpp:201-215` so the anchor item moves; flag-off must fail if ignored; add flag-on counterpart (`KB-053b`).
+8. **Runtime regression:** `RV-03b` scenario 5 (size settle with prop off).
+9. **Comments:** fix stale MVC comments (`DD-24`) as part of the same change.
+
+### B1.16 Slot retention by item key, not by index (B-slot-retention-by-key)
+
+**Surfaced during:** Stage 1 KB correction S1.1 (2026-11-23). See `CF-001`, `D-09` and `KB-023`.
+
+**Problem:** SlotManager Phase 2 keeps a slot only if its `dataKey` is still at the **same index** (`SlotManager.ts:210-213`). An insert or delete above the window shifts every index, so every visible slot is released, its `dataKey → slot` mapping is deleted, and it is rebound to some other item. That is rebind churn on every visible cell:
+- every row re-renders with new props;
+- per-slot work is repeated.
+
+It is also a correctness risk under the option-A reuse contract (constraints #2). After an unnecessary rebind, a reused consumer subtree can show local state retained from a different item. Whether it does depends on React identity: element type and key. Item-keyed or externalised state is unaffected. *(S1.1 closure; was "it also hands every unkeyed row another item's state", which stated the outcome as inevitable.)*
+
+**Candidate approach (not decided):**
+- Retain when the slot's `dataKey` is still needed **at any index**, and update `dataIndex` in place.
+- Case A (`dataKeyToSlot`) then routes each surviving item back to its own slot.
+- Only genuinely entering items take pooled slots.
+
+**Future spec / tests must cover (not implementation in S1.1):**
+- Stable, unique logical keys (`keyExtractor`) vs positional fallback when absent.
+- Reorder, insert and delete above/inside the window; item **type** changes; section moves; `crossSectionRecycling` on/off and pool-key semantics (`KB-028`).
+- Sticky headers/footers and supplementary cells that participate in or are excluded from slot sync.
+- **Invariants:** no duplicate live slots per `dataKey` (cf. `SC-03`, `CF-002`); correct behaviour when Phase 4 trims the pool; `dataKeyToSlot` consistency after overflow.
+- **Performance:** measure rebind count and render work before/after on a representative feed (storefront-style); benefit is empirical, not assumed.
+- Characterization tests first; repair the example `SlotManager` unit harness (`CF-036`).
+- **Non-goals:** this item reduces unnecessary rebinds; it does **not** approve a continuity guarantee for item-local state (maintainer decision, 2026-11-24). `RV-03a` C2/C3 stay characterization only.
+
 ---
 
 ## B2 — High-Impact Features (Remaining)
@@ -354,9 +408,79 @@ Document + export the H-2 `RNCollectionSubContainer` framework so consumers can 
 
 **Effort:** Option 1 ~0.5d (rename + README update). Option 2 ~2d+.
 
+### B3.6 Recycling-aware item state hook (B-recycling-state-hook)
+
+**Surfaced during:** Stage 1 KB correction S1.1 (2026-11-23).
+
+**Decision (maintainer, 2026-11-23):**
+- Option A: Riff preserves slot-owned React identity across rebinds and does not reset consumer state, like FlashList v2. Whether a consumer subtree is reused follows React type and key reconciliation.
+- Item-scoped state is the consumer's responsibility. Riff does **not** provide item-state isolation today.
+- See `docs/engineering/constraints.md` #2, `KB-003`, `CF-001` and `RV-03a`.
+
+**Problem:** consumers have no Riff-provided way to reset item state on rebind. `CF-001` makes this broader than in FlashList: an insert or delete above the window rebinds every shifted slot (`D-09`).
+
+**Scope:**
+- **Opt-in only.** Riff's default recycling behaviour stays option A (no automatic consumer resets).
+- **API shape is a proposal, not approved:** e.g. `useRecyclingState(initial, deps, onReset?)`. Prior art: FlashList v2, Legend List. Final naming and signature need a spec review.
+- A **rebind signal** derived from slot `dataKey` / item identity (exact mechanism TBD in spec).
+- Item-keyed roots inside `renderItem` remain a supported alternative with no hook.
+
+**Future spec must define:**
+- Reset **trigger** (rebind vs item-id change vs both); **deps** semantics; when reset state is visible (no post-paint flash — align with constraints #2 pattern 2).
+- Rapid successive rebinds; interaction with item-keyed roots (hook should no-op or compose cleanly).
+- **Acceptance:** with the hook used as documented, item-specific state must not appear for the wrong item (`RV-03a` I3).
+
+**Needs:** spec + tests before implementation. Stage 2 or later.
+
+**Also:** move consumer guidance from `docs/engineering/constraints.md` into the README how-to when Run 3/README work allows. Root README pool/recycle wording corrected in S1.1 final (`CF-054`, `DD-23` addressed in docs).
+
+### B3.7 Comprehensive test cases per list type (B-test-matrix)
+
+**Surfaced during:** Stage 1 (maintainer request, 2026-11-23).
+
+**Goal:** a written, reviewable test-case catalogue per list type. **Do not duplicate** `cpp/tests/TEST_CATALOG.md` / `LIST_LAYOUT_SPEC.md` wholesale — cross-reference them and add only missing Riff-specific oracles. Use [`docs/engineering/validation.md`](../engineering/validation.md) and Stage 3 validation-roadmap material as the known-red baseline input.
+
+**Each catalogue entry (vertical list first) should include:**
+- Stable **case ID** and links to KB evidence (`KB-`, `CF-`, `RV-`, `SC-`, backlog item).
+- **Expected behaviour** and **oracle** (assertion or log pattern).
+- **Test layer:** C++ unit, JS unit, React integration, Fabric/native simulator, device, performance — as applicable.
+- **Setup** and **command/procedure** (e.g. `yarn test:cpp --gtest_filter=…`, example screen, temporary debug flags — noting "no committed source change" for RVs).
+- **Status:** existing/passing, known-red, missing, stale, or **not run** (planned `RV`/`SC` are inputs, never recorded as executed).
+- **Evidence slot:** path to log capture or "none" until run.
+
+**Order:**
+1. **Vertical list first** (current focus). Seed it from:
+   - the KB's runtime and static checks (`RV-01`–`RV-04`, `RV-18`, `SC-nn`);
+   - the `RV-03a` state-reuse cases; `RV-03b` MVC ordering;
+   - B1.15 (MVC flag) and B1.16 (retention by key);
+   - `CF-017` / `RV-02` (measure-ahead);
+   - `cpp/tests/LIST_LAYOUT_SPEC.md` and `TEST_CATALOG.md`.
+2. Then, as each is picked up: H sub-container sections, grid, masonry, flow, compositional, and the JS layouts. These stay in the background until reached.
+
+**Notes:**
+- Mark each case as existing, missing or stale.
+- Record the known-red baseline (`docs/engineering/validation.md`), and keep the existing test evidence.
+- Planned `RV`/`SC` items are inputs, not results. None has been run as runtime verification.
+
 ---
 
 ## B4 — Residual Perf (Remaining)
+
+### B4.22 Verify H-section stability and identify what provides it (B-hsection-stability-verify)
+
+**Surfaced during:** Stage 1 KB correction S1.1 (2026-11-23). See `CF-047`, `COQ-18`, `RV-15`, `KB-062a` and `KB-099`.
+
+**Context:**
+- B1.1 (`ba9869b`, 2026-05-21) removed `ceil` and the 2 pt hysteresis, plus the iOS gesture busy-guard, because its Yoga injection made them redundant.
+- `44f3014` (2026-06-01) reverted the injection but not those removals.
+- **Maintainer observation, not an automated runtime verification** (2026-11-23): H sections work without losing scroll gestures.
+- Content-size and frame fixes from before B1.1 are still present: `5e847f3`, `a34d675`, `9606b06` (frame clamp) and `d87abc6` (scroll-axis-only `contentSize` writes).
+
+**To do:**
+1. **Observe (not verify by default):** on device with H-sub logs, run CompositionalLab and StorefrontDemo. Capture **gesture/scroll traces** (wrapper height, `contentSize`, pan state, deceleration) for: horizontal pan, bounce, deceleration, gesture interruption, repeated pans, and **cross-axis** V scroll while an H section is active.
+2. **Automated checks:** UI or integration tests with explicit assertions on those traces (pan must not cancel spuriously; scroll offset must remain coherent). Maintainer observation alone does not close this item.
+3. **Investigation (separate from "currently works"):** identify which guards/fixes provide stability — optionally disable one gate at a time in an **isolated disposable build** (not in the Stage 1 tree). Candidates: pre-B1.1 fixes (`5e847f3`, `a34d675`, `9606b06`, `d87abc6`); `KB-099` gates. Do **not** reinstate reverted B1.1 mechanisms without evidence.
+4. Resolve `COQ-18` from evidence. Fix stale B1.1 comments (`DD-01`, `DD-02`) when the mechanism story is clear.
 
 ### B4.5 Opt 3: Transform-based cell positioning (B-transform-positioning)
 

@@ -28,8 +28,8 @@ Manual tests do **not** replace C++ UTs. C++ UTs do **not** replace manual or XC
 | **Layout unit tests** | [`cpp/tests/ListLayoutTest.cpp`](ListLayoutTest.cpp) | `ListLayout.*` — ~94 tests |
 | **Post-Yoga / MVC integration** | [`cpp/tests/ListLayoutIntegrationTest.cpp`](ListLayoutIntegrationTest.cpp) | `ListLayoutIntegration.*` — prepend after measure |
 | **MVC correction unit tests** | [`cpp/tests/MVCCorrectionTest.cpp`](MVCCorrectionTest.cpp) | `MVCCorrection.*` — anchor / correction protocol |
-| **Manual checklist (source)** | [`example/screens/comparison/VLIST_MANUAL_TESTS.md`](../example/screens/comparison/VLIST_MANUAL_TESTS.md) | Human-readable; edit here first |
-| **Manual checklist (in-app)** | [`example/screens/comparison/VListManualTestsContent.ts`](../example/screens/comparison/VListManualTestsContent.ts) | Copy of MD for Metro; **keep in sync manually** |
+| **Manual checklist (source)** | [`example/screens/comparison/VLIST_MANUAL_TESTS.md`](../../example/screens/comparison/VLIST_MANUAL_TESTS.md) | Human-readable; edit here first |
+| **Manual checklist (in-app)** | [`example/screens/comparison/VListManualTestsContent.ts`](../../example/screens/comparison/VListManualTestsContent.ts) | Copy of MD for Metro; **keep in sync manually** |
 | **Demo screen** | `example/screens/comparison/LayoutsTab.tsx` → `ListDemo` | App → **Riff Demo → List ↕** → **? Tests** |
 
 **Commands** (from `packages/rn-collection-view`):

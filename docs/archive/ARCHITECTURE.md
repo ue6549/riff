@@ -1,5 +1,7 @@
 # Riff Architecture
 
+> **Historical — archived 2026-11-20, not authoritative for the current implementation.** See [the archive index](README.md) for its status and replacement.
+
 Reference document for engineers joining the project. Covers current architecture and key decisions. For ShadowNode implementation details, see `plan_shadownode_phases.md` in project memory (Phases 1-3 complete, Phases 4-6 remaining).
 
 ---

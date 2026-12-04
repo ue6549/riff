@@ -1,7 +1,7 @@
 # 1D Vertical List (V-List) Layout Specification & Test Matrix
 
 **Catalog:** [`TEST_CATALOG.md`](TEST_CATALOG.md) — master index (all layout types, UT files, manual checklists).  
-**Manual QA:** [`example/screens/comparison/VLIST_MANUAL_TESTS.md`](../example/screens/comparison/VLIST_MANUAL_TESTS.md) (in-app copy: `VListManualTestsContent.ts`).
+**Manual QA:** [`example/screens/comparison/VLIST_MANUAL_TESTS.md`](../../example/screens/comparison/VLIST_MANUAL_TESTS.md) (in-app copy: `VListManualTestsContent.ts`).
 
 Master spec for `rncv::ListLayout`. Each row maps to a gtest in `ListLayoutTest.cpp` when **Implemented = Yes**. Rows marked **No** are intentionally deferred (backlog, other layout types, or not yet built).
 
@@ -129,7 +129,7 @@ Cat 21 covers what a full chat UX still needs beyond that.
 
 ## Manual QA (example app)
 
-See **[`example/screens/comparison/VLIST_MANUAL_TESTS.md`](../example/screens/comparison/VLIST_MANUAL_TESTS.md)** — opened from **Riff Demo → List ↕ → ? Tests**.  
+See **[`example/screens/comparison/VLIST_MANUAL_TESTS.md`](../../example/screens/comparison/VLIST_MANUAL_TESTS.md)** — opened from **Riff Demo → List ↕ → ? Tests**.  
 In-app string: **`example/screens/comparison/VListManualTestsContent.ts`** (copy manually from the MD file).
 
 ## V-list gaps still worth adding (not yet in matrix)

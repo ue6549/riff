@@ -6,7 +6,7 @@ Graceful degradation: RN 0.76+ (new arch, Activity absent).
 **Ordering principle:** Performance, speed, memory, stability, metrics, and traces FIRST.
 Features second. Research last. Documentation closes it out.
 
-> **All remaining work is tracked in [`BACKLOG.md`](BACKLOG.md).** This file is now a record of completed milestones. Archived plans (cursor-plan.md, ethereal-seeking-willow.md, PERF-PLAN.md, perf-opti-claude.md) are in `docs/archived-plans/`.
+> **All remaining work is tracked in [`BACKLOG.md`](../wip/BACKLOG.md).** This file is now a record of completed milestones. Archived plans (cursor-plan.md, ethereal-seeking-willow.md, PERF-PLAN.md, perf-opti-claude.md) are in `docs/archived-plans/`.
 
 ---
 

@@ -1,5 +1,7 @@
 # CollectionView.tsx — Implementation Reference
 
+> **Requires validation — not checked against the current code.** See [`README.md`](README.md) in this folder; verified knowledge is in [`../architecture/INDEX.md`](../architecture/INDEX.md).
+
 Internal implementation details for `packages/rn-collection-view/example/components/CollectionView.tsx`.
 This complements `ARCHITECTURE.md` (high-level) with the actual code structure and line references.
 Line numbers are approximate — verify against current code.
