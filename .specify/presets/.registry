@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "presets": {
+    "riff-requirements": {
+      "version": "0.1.0",
+      "source": "local",
+      "manifest_hash": "sha256:74433e39ee12dbe3afaab3d6b79961d0bb51b4a65938826041950ef221725294",
+      "enabled": true,
+      "priority": 5,
+      "registered_commands": {
+        "claude": [
+          "speckit.specify",
+          "speckit.clarify"
+        ],
+        "cursor-agent": [
+          "speckit.specify",
+          "speckit.clarify"
+        ]
+      },
+      "registered_skills": {
+        "claude": [
+          "speckit-specify",
+          "speckit-clarify"
+        ],
+        "cursor-agent": [
+          "speckit-specify",
+          "speckit-clarify"
+        ]
+      },
+      "installed_at": "2026-12-03T14:41:21.227843+00:00"
+    }
+  }
+}

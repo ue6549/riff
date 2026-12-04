@@ -1,0 +1,31 @@
+schema_version: "1.0"
+
+preset:
+  id: "riff-requirements"
+  name: "Riff Requirements Engineering"
+  version: "0.1.0"
+  description: "Wraps speckit.specify and speckit.clarify with the Riff requirements-readiness rubric, evidence labels, questioning protocol and G1 requirements checklist."
+  author: "Riff maintainers"
+  repository: "https://example.invalid/riff-local-preset"
+  license: "UNLICENSED"
+
+requires:
+  speckit_version: ">=1.4.5"
+
+provides:
+  templates:
+    - type: "command"
+      name: "speckit.specify"
+      file: "commands/speckit.specify.md"
+      description: "Wrap specify: read the Riff rubric, no invented defaults, generate the G1 requirements checklist"
+      strategy: "wrap"
+    - type: "command"
+      name: "speckit.clarify"
+      file: "commands/speckit.clarify.md"
+      description: "Wrap clarify: rubric-driven scan, neutral plain-language questions, contradiction sweep, checklist reassessment"
+      strategy: "wrap"
+
+tags:
+  - "riff"
+  - "requirements"
+  - "g1"

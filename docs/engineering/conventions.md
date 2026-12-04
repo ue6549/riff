@@ -100,6 +100,7 @@ subsystem boundary, load that standard too. **Reading a standard is not satisfyi
 | Logging / observability change | core + [diagnostics](standards/diagnostics.md) + the affected language standard |
 | Tests / test infrastructure | core + [quality](standards/quality.md) + the affected language standard |
 | Performance optimisation | core + quality (benchmark and evidence rules) + the affected language standard |
+| Requirements or specification work (`/speckit-specify`, `/speckit-clarify`, G1) | [`AGENTS.md`](../../AGENTS.md) + the [requirements rubric](../adlc/requirements-readiness.md) (applied by the installed Spec Kit wrappers); load KB entries and constraints on demand; no language standard until planning |
 | Documentation-only task | [`AGENTS.md`](../../AGENTS.md) workflow + quality [Comments and documentation](standards/quality.md#comments-and-documentation) (CS-DOC-*) and CS-AGT-*; no language standard required |
 | Independent code review | The applicable standards for every changed file and every subsystem boundary the change affects |
 

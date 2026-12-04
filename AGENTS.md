@@ -21,6 +21,7 @@ Library: `packages/rn-collection-view/` (package name `riff`, component export `
 | Known stale comments and doc inaccuracies | [`docs/engineering/doc-debt.md`](docs/engineering/doc-debt.md) (`DD-nn`) |
 | Tasks, priorities, statuses (system of record) | [`docs/BACKLOG.md`](docs/BACKLOG.md); old IDs resolve via [`docs/BACKLOG-ID-MAPPING.csv`](docs/BACKLOG-ID-MAPPING.csv) |
 | Decisions | [`docs/adr/README.md`](docs/adr/README.md) |
+| Change lifecycle (Spec Kit, gates G1-G5, requirements rubric; **PROPOSED, pending maintainer review**) | [`docs/adlc/ADLC.md`](docs/adlc/ADLC.md), [`requirements-readiness.md`](docs/adlc/requirements-readiness.md); constitution `.specify/memory/constitution.md`; per-change artifacts in `specs/<feature>/` (not the backlog); who owns what: [`adoption-notes.md`](docs/adlc/adoption-notes.md#document-responsibilities-and-authority) |
 | Not authoritative | `docs/wip/` (lead only, verify in source) and `docs/archive/` (historical; never cite as current) |
 
 Precedence when documents disagree: source code and tests say what the system **does now**; approved maintainer decisions and contracts say what it is **meant to do**;
