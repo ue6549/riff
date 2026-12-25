@@ -18,13 +18,13 @@ answered by approved maintainer decisions and contracts. Order when documents di
 3. **[`constraints.md`](constraints.md)**: the file is itself "proposed, pending maintainer approval until SDD-S4a". FACT rows are source-established; CONTRACT and CONVENTION rows are proposed unless they record a decision under item 2.
 4. **Approved `CS-*` rules** (policy state `APPROVED_*`, see §2). None exist yet.
 5. **Proposed `CS-*` rules**: guidance for new or materially changed code; binding only where an approved decision or constraint already says the same.
-6. The architecture KB ([`INDEX.md`](../architecture/INDEX.md)) is evidence about the source at `7d2acbe`, not a rule source.
+6. The architecture KB ([`INDEX.md`](../architecture/INDEX.md)) is evidence about the source at `926d3d0`, not a rule source.
 
 **Implementation drift.** Source and approved intent can disagree; neither silently overrides the other. Describe current behaviour as
 current and the decision as intended, in the same breath. Do not "correct" code toward the intent, and do not rewrite documents to
 present the code as intended, unless the task you hold is the change that closes the drift. Record unrecorded drift (backlog proposal,
 `COQ-nn`, `DD-nn`) and ask the maintainer; with no recorded decision, source describes what exists and nothing says what is wanted.
-Example, **B1.15**: at `7d2acbe` size-change `maintainVisibleContentPosition` is always on (source); the maintainer decided on 2026-11-24 that an
+Example, **B1.15**: at `926d3d0` size-change `maintainVisibleContentPosition` is always on (source); the maintainer decided on 2026-11-24 that an
 omitted or `false` prop turns it off (`KB-053` CONTRACT; implementation is future work). A test must not assert the old behaviour as a
 requirement, a doc must not claim the new default as shipped, and the code changes only under the backlog task that owns B1.15.
 

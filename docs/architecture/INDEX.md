@@ -23,7 +23,7 @@ Map of Riff's evidence-labelled architecture knowledge in `kb/`. It makes no cla
 
 The KB can be **read and used** from this repository alone. Not every entry is **independently reproducible** from it; those are different properties. *(S1.1 wording, superseded: "The KB is usable from this repository alone … Where an entry depended on them, S1.1 added the local source span or a local reproduction step.")*
 - **Local evidence:**
-  - the source span cited in each row (at `7d2acbe`);
+  - the source span cited in each row (at `926d3d0`);
   - the local commands in `docs/engineering/validation.md`: `yarn test:cpp`, `yarn typecheck`, and the example typecheck.
 - **Historical provenance only:** these point to the private lab repository (`riff-list-ai-sdlc-lab`). They are not copied here and are not needed to read an entry.
   - paths starting with `runs/` or `baseline/`;
@@ -35,9 +35,11 @@ The KB can be **read and used** from this repository alone. Not every entry is *
 - **Still historical only:** six rows have no local source span and are tagged "Historical (S1.1) … re-verify locally": `KB-037`, `KB-039`, `KB-055a`, `KB-055d`, `KB-056`, `KB-059`. `R2` / `X` rows generally were not re-read in A0-003 either.
 - **Weighing evidence:** keep evidence type, freshness and reproducibility separate. A deterministic lab unit result (`V`, `SC-nn`) is not inherently weaker than a static source inference. It is weaker *here* only because it cannot be re-run from this repository. *(S1.1 wording, superseded: "so they rank below the cited source span".)*
 
-## When the code moves past `7d2acbe`
+## When the code moves past `926d3d0`
 
-An entry is only as fresh as its source revision. Before relying on an entry for code that changed after `7d2acbe` (`git diff --stat 7d2acbe -- <cited files>`), re-read its cited span. When you revalidate or correct an entry, record the new revision in its row (for example `R3 @<sha>`) and add a line to that document's change log; do not edit history sections.
+`7d2acbe`, named above and in the KB headers, rows and logs, is not in this repository. Use `926d3d0`: on 2026-12-25 its `packages/` differed from `HEAD` in three Markdown files only, and a sample of KB line references matched it.
+
+An entry is only as fresh as its source revision. Before relying on an entry for code that changed after `926d3d0` (`git diff --stat 926d3d0 -- <cited files>`), re-read its cited span. When you revalidate or correct an entry, record the new revision in its row (for example `R3 @<sha>`) and add a line to that document's change log; do not edit history sections.
 
 ## Labels
 

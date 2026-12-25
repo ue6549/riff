@@ -221,6 +221,15 @@ def initial_prompt(stage, feature, description, feedback_text):
     return "/speckit-%s (feature %s)%s" % (stage, feature.id, extra)
 
 
+def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text):
+    """The `claude` command for one governed session. No MCP server is loaded (`--strict-mcp-config` with no `--mcp-config`), and
+    `mcp__*` is denied for any server that flag still loads."""
+    denied = disallowed_tools(root, stage, feature, policy) + ["mcp__*"]
+    return [exe, "--settings", settings_path, "--strict-mcp-config", "--disallowedTools=" + ",".join(denied), "--session-id", sid,
+            "--name", "riff-%s-%s" % (stage, feature.id), "--append-system-prompt", system_prompt(stage, feature, sid, run_id),
+            initial_prompt(stage, feature, description, feedback_text)]
+
+
 def launch(root, stage, feature, run_id, description="", feedback_text="", timeout=None, claude="claude"):
     from .common import current_branch
     policy = pol.load_policy()
@@ -249,8 +258,7 @@ def launch(root, stage, feature, run_id, description="", feedback_text="", timeo
     scope.save(root, sid, evidence)
     env = dict(os.environ, RIFF_ROOT=root, RIFF_STAGE=stage, RIFF_FEATURE=feature.id, RIFF_SESSION=sid, RIFF_RUN_ID=run_id,
                SPECIFY_FEATURE_DIRECTORY=feature.rel, SPECIFY_FEATURE_NO_PERSIST="1")
-    args = [exe, "--settings", settings_path, "--disallowedTools=" + ",".join(disallowed_tools(root, stage, feature, policy)), "--session-id", sid, "--name", "riff-%s-%s" % (stage, feature.id),
-            "--append-system-prompt", system_prompt(stage, feature, sid, run_id), initial_prompt(stage, feature, description, feedback_text)]
+    args = session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text)
     state = {"reason": None}
     tty = open(tty_path, "w")
     tty.write("\n[riff] starting %s session | feature %s | workflow run %s | session %s (attempt %d). Type /exit when the agent says it is finished.\n" % (stage, feature.id, run_id, sid[:8], attempt))

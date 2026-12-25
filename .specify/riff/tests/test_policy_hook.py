@@ -44,8 +44,30 @@ class Policy(unittest.TestCase):
         self.assertFalse(sp.decide_write(root, root + "/specs/%s/../%s/spec.md" % (FID, FID))[0])
         os.symlink(root + "/docs", root + "/specs/%s/contracts-link" % FID)
         self.assertFalse(sp.decide_write(root, root + "/specs/%s/contracts-link/readme.md" % FID)[0])
-        self.assertTrue(sp.decide_write(root, "/tmp/scratch.txt")[0])
-        self.assertFalse(sp.decide_write(root, os.path.expanduser("~/.claude/settings.json"))[0])
+
+    def test_every_write_outside_the_repository_is_refused(self):
+        root = self.r.root
+        outside = (os.path.expanduser("~/.zshenv"), os.path.expanduser("~/.aws/credentials"), os.path.expanduser("~/.claude/settings.json"),
+                   os.path.join(os.path.dirname(root), "other-project", "src", "a.ts"), root + "-other/specs/%s/spec.md" % FID,
+                   "../other-project/a.ts", "/tmp/scratch.txt")
+        os.symlink(os.path.dirname(root), root + "/specs/%s/checklists/out-link" % FID)
+        outside += (root + "/specs/%s/checklists/out-link/other-project/a.ts" % FID,)
+        for stage in self.p["stages"]:
+            for path in outside:
+                ok, why = self.sp(stage).decide_write(root, path)
+                self.assertFalse(ok, (stage, path))
+                self.assertIn("outside the repository", why)
+                reason = hook.decide(root, stage, "specs/" + FID, self.p, "Write", {"file_path": path}, root)
+                self.assertTrue(reason, (stage, path))
+
+    def test_session_command_loads_no_mcp_server(self):
+        args = launch.session_args("claude", "/s.json", self.r.root, "plan", self.r.feature(), self.p, "SID", "RUN", "", "")
+        self.assertIn("--strict-mcp-config", args)
+        self.assertNotIn("--mcp-config", args)
+        denied = [a for a in args if a.startswith("--disallowedTools=")]
+        self.assertEqual(len(denied), 1)
+        self.assertIn("mcp__*", denied[0].split("=", 1)[1].split(","))
+        self.assertTrue(args[-1].startswith("/speckit-plan"), "the prompt stays the last argument")
 
     def test_sandbox_deny_list_matches_stage(self):
         root = self.r.root

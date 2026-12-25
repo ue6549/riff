@@ -1,7 +1,7 @@
 # Documentation debt
 
 Known inaccuracies that need a source, metadata or documentation change. Fix each through a reviewed change; do not fold
-them into unrelated work. Spans are at `7d2acbe`, relative to `packages/rn-collection-view/` unless stated. Status
+them into unrelated work. Spans are at `926d3d0`, relative to `packages/rn-collection-view/` unless stated. Status
 and priority of product work live in the backlog, not here.
 
 ## Stale code comments (source changes)

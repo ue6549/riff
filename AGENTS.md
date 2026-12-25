@@ -14,7 +14,7 @@ Library: `packages/rn-collection-view/` (package name `riff`, component export `
 
 | Need | Go to |
 |---|---|
-| Architecture facts, with evidence labels and source spans | [`docs/architecture/INDEX.md`](docs/architecture/INDEX.md) (KB: `hld.md`, `lld-vertical-list.md`, `ledger.md` `KB-nnn`, `findings.md` `CF-nnn`, `open-questions.md` `COQ-nn`/`RV-nn`). Entries are "written against `7d2acbe`", not runtime-verified. |
+| Architecture facts, with evidence labels and source spans | [`docs/architecture/INDEX.md`](docs/architecture/INDEX.md) (KB: `hld.md`, `lld-vertical-list.md`, `ledger.md` `KB-nnn`, `findings.md` `CF-nnn`, `open-questions.md` `COQ-nn`/`RV-nn`). Entries are not runtime-verified. Their source revision is `926d3d0` ([index](docs/architecture/INDEX.md#when-the-code-moves-past-926d3d0)). |
 | Engineering constraints | [`docs/engineering/constraints.md`](docs/engineering/constraints.md) |
 | Coding standards: index, loading matrix, rule IDs (**PROPOSED, pending maintainer review**) | [`docs/engineering/conventions.md`](docs/engineering/conventions.md) → `docs/engineering/standards/`; open decisions in [`policy-decisions.md`](docs/engineering/policy-decisions.md) |
 | Test/lint/typecheck commands, known-red baseline | [`docs/engineering/validation.md`](docs/engineering/validation.md) |
@@ -27,7 +27,7 @@ Library: `packages/rn-collection-view/` (package name `riff`, component export `
 Precedence when documents disagree: source code and tests say what the system **does now**; approved maintainer decisions and contracts say what it is **meant to do**;
 then `constraints.md` (proposed until SDD-S4a), approved standards, proposed standards, then the KB (evidence, not rules). Drift between the two is recorded, not
 silently resolved: state current behaviour as current and the decision as intended, and change code only under the task that owns the drift (example B1.15:
-size-change MVC is always on at `7d2acbe`; the approved contract is off for an omitted prop). Detail: [index §1](docs/engineering/conventions.md#1-purpose-and-authority).
+size-change MVC is always on at `926d3d0`; the approved contract is off for an omitted prop). Detail: [index §1](docs/engineering/conventions.md#1-purpose-and-authority).
 
 ## Workflow: load what the task needs, not everything
 
@@ -37,8 +37,8 @@ Do **not** read every architecture and engineering document before a change. Pro
 2. Identify the task and the subsystem(s) it touches (TS/React, C++, Objective-C++/UIKit, or a boundary between them).
 3. Load the relevant KB entries (INDEX subsystem table) and the standards the loading matrix selects (below). If investigation
    reveals another subsystem, load its standard too.
-4. Read the cited source spans and [`constraints.md`](docs/engineering/constraints.md). If the file changed after `7d2acbe`,
-   re-read the span (`git diff --stat 7d2acbe -- <files>`). If the target has no KB coverage, read the source.
+4. Read the cited source spans and [`constraints.md`](docs/engineering/constraints.md). If the file changed after `926d3d0`,
+   re-read the span (`git diff --stat 926d3d0 -- <files>`). If the target has no KB coverage, read the source.
 5. Find the backlog task ID. Protected tasks (B1.15, B1.16, B3.6, B3.7, B4.22) keep their ID and intent. Plan first for any
    non-trivial change and get explicit maintainer sign-off before writing code.
 6. Execute within scope. List the applicable `CS-*` rule IDs before editing.

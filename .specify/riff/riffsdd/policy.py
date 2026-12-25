@@ -93,11 +93,7 @@ class StagePolicy(object):
         """Return (allowed, reason) for a write to `path`."""
         rel = to_repo_relative(root, path, cwd)
         if rel is None:
-            resolved = os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd or root, path))
-            for suffix in self.policy.get("outside_repo_protected_suffixes", []):
-                if (resolved + "/").find(suffix + "/") != -1:
-                    return False, "outside-repo path %s is protected" % resolved
-            return True, "outside the repository"
+            return False, "%s is outside the repository; stage %s writes only its own artifacts (%s)" % (path, self.stage, ", ".join(self.write))
         if self.write_allowed(rel):
             return True, "permitted for stage %s" % self.stage
         return False, "%s is not writable in stage %s (allowed: %s)" % (rel or ".", self.stage, ", ".join(self.write))

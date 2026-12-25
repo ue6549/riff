@@ -91,13 +91,5 @@
     "config",
     "hooks",
     "riff"
-  ],
-  "outside_repo_protected_suffixes": [
-    "/.claude",
-    "/.ssh",
-    "/.gitconfig",
-    "/.zshrc",
-    "/.bashrc",
-    "/.profile"
   ]
 }

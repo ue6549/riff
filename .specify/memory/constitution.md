@@ -10,7 +10,7 @@ Source code and tests state what Riff **does now**. Approved maintainer decision
 Never promote current behavior to the intended contract by default; record the difference (example: B1.15 MVC).
 Precedence and evidence labels: [`AGENTS.md`](../../AGENTS.md), [`docs/engineering/constraints.md`](../../docs/engineering/constraints.md)
 (FACT / CONTRACT / CONVENTION / OPEN / RISK), KB index [`docs/architecture/INDEX.md`](../../docs/architecture/INDEX.md).
-KB entries are evidence written against `7d2acbe`, not runtime proof.
+KB entries are evidence written against `926d3d0`, not runtime proof.
 
 ### II. Requirements first
 Every change starts with a `spec.md` that has stable IDs (FR-/NFR-/AC-), observable acceptance criteria and explicit scope and
@@ -27,7 +27,7 @@ push, branch deletion) need task-specific authorization ([`AGENTS.md`](../../AGE
 
 ### IV. Progressive disclosure
 Read `AGENTS.md`, then only the KB entries, constraints, standards and source spans the task needs (loading matrix:
-[`docs/engineering/conventions.md`](../../docs/engineering/conventions.md) section 5). Re-read source changed after `7d2acbe`. Do not
+[`docs/engineering/conventions.md`](../../docs/engineering/conventions.md) section 5). Re-read source changed after `926d3d0`. Do not
 load every document indiscriminately.
 
 ### V. Proposed standards stay proposed
@@ -71,4 +71,4 @@ This constitution is **proposed, pending maintainer review**, as are the ADLC do
 approval and a version bump (MAJOR: principle removed or redefined; MINOR: principle or section added; PATCH: wording). Plans and
 reviews check compliance with these principles. `AGENTS.md` remains the runtime guidance entry point for all agents.
 
-**Version**: 0.1.3 | **Ratified**: PENDING (maintainer review) | **Last Amended**: 2026-12-22 (PATCH: G1/G2 enforced by native workflows, approval by human gate and git tag; agent-recorded approval removed)
+**Version**: 0.1.4 | **Ratified**: PENDING (maintainer review) | **Last Amended**: 2026-12-25 (PATCH: source revision `926d3d0` replaces one that is not in this repository)
