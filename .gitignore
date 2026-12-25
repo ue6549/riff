@@ -35,3 +35,11 @@ local.properties
 # Internal tools
 mcp-code-index/
 logs/
+
+# Python bytecode (Riff SDD tooling under .specify/riff)
+__pycache__/
+*.pyc
+
+# Spec Kit / Riff local runtime state
+.specify/.workflow-install.lock
+.specify/workflows/runs/

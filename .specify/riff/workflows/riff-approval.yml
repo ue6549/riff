@@ -1,0 +1,74 @@
+schema_version: "1.0"
+workflow:
+  id: riff-approval
+  name: "Riff approval: checkpoint commit and human approval for one gate"
+  version: "0.2.0"
+  description: "Shared by riff-g1, riff-g2 and riff-g3. Entry checks, human authorization of a checkpoint commit, native approval gate, approval tag. Not run on its own."
+requires:
+  speckit_version: ">=1.4.5"
+inputs:
+  feature:
+    type: string
+    required: true
+  gate:
+    type: string
+    required: true
+    prompt: "g1, g2 or g3"
+  run_ref:
+    type: string
+    default: ""
+    prompt: "Run id of the calling workflow (keeps all records of one run under one id)"
+steps:
+  - id: ready
+    type: shell
+    strict: true
+    timeout: 300
+    env: &env
+      RIFF_RUN_ID: "{{ inputs.run_ref }}"
+      RIFF_FEATURE_ID: "{{ inputs.feature }}"
+      RIFF_GATE: "{{ inputs.gate }}"
+    run: '.specify/riff/riff gate-ready "$RIFF_GATE"'
+  - id: checkpoint-plan
+    type: shell
+    strict: true
+    timeout: 300
+    env: *env
+    run: '.specify/riff/riff checkpoint-plan "$RIFF_GATE"'
+  - id: checkpoint-gate
+    type: gate
+    message: "{{ steps.checkpoint-plan.output.stdout }}\nAuthorize this checkpoint commit? (This is not the approval.)"
+    options: [authorize, reject]
+    on_reject: skip
+  - id: checkpoint-choice
+    type: shell
+    strict: true
+    env:
+      RIFF_CHOICE: "{{ steps.checkpoint-gate.output.choice }}"
+      RIFF_GATE: "{{ inputs.gate }}"
+      RIFF_FEATURE_ID: "{{ inputs.feature }}"
+    run: '.specify/riff/riff require-choice --kind checkpoint'
+  - id: checkpoint
+    type: shell
+    strict: true
+    timeout: 300
+    env: *env
+    run: '.specify/riff/riff checkpoint "$RIFF_GATE"'
+  - id: approve-gate
+    type: gate
+    message: "REVIEW {{ inputs.gate }} for {{ inputs.feature }}. {{ steps.checkpoint.output.stdout }}Read the artifacts listed in the checkpoint plan above, as committed. Approve?"
+    options: [approve, reject]
+    on_reject: skip
+  - id: approve-choice
+    type: shell
+    strict: true
+    env:
+      RIFF_CHOICE: "{{ steps.approve-gate.output.choice }}"
+      RIFF_GATE: "{{ inputs.gate }}"
+      RIFF_FEATURE_ID: "{{ inputs.feature }}"
+    run: '.specify/riff/riff require-choice --kind approve'
+  - id: approve
+    type: shell
+    strict: true
+    timeout: 300
+    env: *env
+    run: '.specify/riff/riff approve "$RIFF_GATE"'

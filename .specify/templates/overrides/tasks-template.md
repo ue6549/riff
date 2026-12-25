@@ -33,15 +33,18 @@ and the cited sources, without rediscovering the architecture:
 
 ```text
   - Outcome: [observable result when done]
-  - Covers: FR-001, AC-001 | Test-plan: TP-001
-  - Scope: [subsystem; allowed files/dirs. Nothing outside this list may change]
+  - Covers: FR-001, AC-001 | Design: D-01 | Test-plan: TP-001
+  - Scope: [subsystem; exact files, classes, functions or interfaces to add, change or remove. Nothing outside this list may change]
+  - Instructions: [concrete steps the executor follows; pseudocode or the signature where the plan gives it; cite plan.md sections instead of restating the design]
+  - Tests: [the tests this task creates or changes, by test-plan ID, with the oracle]
   - Preconditions / depends on: [task IDs, approvals, harness]
   - Applicable rules: [CS-* IDs (PROPOSED) from plan; named exceptions]
   - Verify: [exact command or manual procedure and expected result]
   - Done when: [completion criterion, including what evidence is recorded in test-plan.md Execution Log]
 ```
 
-Do not restate the design; cite plan.md sections. Do not add refactors outside Scope. Stop and ask when a task needs a new
+Task generation records the design; it never invents a consequential design decision. If a task cannot be written without one, record it
+under *Upstream Feedback* and stop at BLOCKED. Do not restate the design; cite plan.md sections. Do not add refactors outside Scope. Stop and ask when a task needs a new
 behavioral/API/default/architecture/threading decision.
 
 <!--
@@ -97,3 +100,28 @@ behavioral/API/default/architecture/threading decision.
 - [P] = different files, no shared state, no unfinished dependency
 - Verification evidence = command, source SHA, result, run/not run. Never mark a task done on unexecuted verification
 - Commits and merges need separate authorization (AGENTS.md, PD-13)
+
+## Upstream Feedback
+
+<!-- Raised by /speckit-tasks only. Write `None found` when there is none. Otherwise one entry per problem that Tasks cannot settle without changing approved requirements,
+     the plan or the test plan. Tasks never edits those files. Later, when the receiving stage has fixed it, Tasks re-enters, closes the entry (RESOLVED) and revises the tasks. -->
+
+None found
+
+<!-- Example entry (delete the comment markers only when you have a real entry):
+
+### TF-01: [short title]
+- **Status**: OPEN
+- **Responsible stage**: [requirements | design | verification]
+- **Affects**: [FR/AC/D/TP IDs, tasks]
+- **Finding**: [what is missing, ambiguous, contradictory or unbuildable]
+- **Evidence**: [artifact section or `file:lines @ sha`]
+- **Question or decision needed**: [one specific question for the responsible stage]
+-->
+
+## Tasks Record
+
+- **Readiness result**: [BLOCKED — UPSTREAM FEEDBACK | DRAFT — NEEDS REVIEW | READY FOR ANALYSIS]. Reasons: [...]
+- **Open blockers**: [open TF IDs, or none]
+<!-- BLOCKED: at least one TF entry is OPEN. DRAFT: the breakdown is incomplete (name what is missing). READY FOR ANALYSIS: every approved requirement and every PLANNED
+     test-plan row is covered by a task, dependencies are explicit, and no TF entry is OPEN. The tasks record has no approval field; G3 approval is a workflow gate and a git tag. -->

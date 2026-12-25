@@ -1,0 +1,118 @@
+schema_version: "1.0"
+workflow:
+  id: riff-sdd
+  name: "Riff SDD through G3"
+  version: "0.3.0"
+  description: "The single composed entry point: Specify, Clarify, G1, Plan, G2, Tasks, Analyze, G3, with automatic routing of feedback to the earliest affected stage. A dispatcher reads the feature's state; each stage is the standalone gate workflow (riff-g1, riff-g2, riff-g3). Adds no checks of its own."
+requires:
+  speckit_version: ">=1.4.5"
+inputs:
+  feature:
+    type: string
+    default: ""
+    prompt: "Existing feature id (directory under specs/). Leave empty for a new feature."
+  new_feature_name:
+    type: string
+    default: ""
+    prompt: "Short name for a NEW feature (lowercase, hyphens)"
+  description:
+    type: string
+    default: ""
+    prompt: "What should be built or changed (new feature only)"
+  revise:
+    type: string
+    default: "false"
+    prompt: "true = start by reopening the requirements (G1 revision)"
+steps:
+  - id: preflight
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: &env0
+      RIFF_RUN_ID: "{{ context.run_id }}"
+      RIFF_FEATURE_ID: "{{ inputs.feature }}"
+      RIFF_NEW_NAME: "{{ inputs.new_feature_name }}"
+      RIFF_DESCRIPTION: "{{ inputs.description }}"
+      RIFF_REVISE: "{{ inputs.revise }}"
+    run: ".specify/riff/riff preflight sdd"
+  - id: init
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: *env0
+    run: ".specify/riff/riff init-feature"
+  - id: loop
+    type: do-while
+    max_iterations: 40
+    condition: "{{ steps.next.output.data.again }}"
+    steps:
+      - id: next
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env: &env1
+          RIFF_RUN_ID: "{{ context.run_id }}"
+          RIFF_FEATURE_ID: "{{ steps.init.output.data.feature_id }}"
+          RIFF_REVISE: "{{ inputs.revise }}"
+        run: ".specify/riff/riff next"
+      - id: confirm
+        type: if
+        condition: "{{ steps.next.output.data.confirm }}"
+        then:
+          - id: confirm-gate
+            type: gate
+            message: "{{ steps.next.output.data.message }}\nThe workflow goes back to an earlier stage and passes it these findings:\n{{ steps.next.output.data.feedback }}\nContinue now, or pause (nothing is changed; run this workflow again later)?"
+            options: [continue, pause]
+            on_reject: skip
+          - id: confirm-check
+            type: shell
+            strict: true
+            env:
+              RIFF_CHOICE: "{{ steps.confirm-gate.output.choice }}"
+              RIFF_FEATURE_ID: "{{ steps.init.output.data.feature_id }}"
+            run: ".specify/riff/riff require-choice --kind continue"
+      - id: route
+        type: switch
+        expression: "{{ steps.next.output.data.target }}"
+        cases:
+          g1:
+            - id: g1
+              type: workflow
+              workflow: riff-g1
+              input:
+                feature: "{{ steps.init.output.data.feature_id }}"
+                description: "{{ inputs.description }}"
+                revise: "{{ steps.next.output.data.revise }}"
+          g2:
+            - id: g2
+              type: workflow
+              workflow: riff-g2
+              input:
+                feature: "{{ steps.init.output.data.feature_id }}"
+          g3:
+            - id: g3
+              type: workflow
+              workflow: riff-g3
+              input:
+                feature: "{{ steps.init.output.data.feature_id }}"
+          stop:
+            - id: halt
+              type: shell
+              strict: true
+              env:
+                RIFF_MESSAGE: "{{ steps.next.output.data.message }}"
+                RIFF_FEATURE_ID: "{{ steps.init.output.data.feature_id }}"
+              run: ".specify/riff/riff halt"
+  - id: done-check
+    type: shell
+    strict: true
+    timeout: 120
+    env:
+      RIFF_FEATURE_ID: "{{ steps.init.output.data.feature_id }}"
+    run: ".specify/riff/riff done-check"
+outputs:
+  feature:
+    value: "{{ steps.init.output.data.feature_id }}"

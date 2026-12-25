@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Test the tests: break one important safeguard at a time in a COPY of the tooling and confirm that the test meant to protect it fails.
+
+    python3 .specify/riff/tests/mutation_check.py          # all mutations, 4 at a time
+    python3 .specify/riff/tests/mutation_check.py -k stale
+
+Your working tree is never modified. A mutation that is not caught means a safeguard has no effective test: the script exits 1."""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SPECIFY_DIR = os.path.dirname(os.path.dirname(HERE))
+
+# (name, file under riffsdd/, original text, mutated text, tests expected to fail)
+MUTATIONS = [
+    ("scope check disabled after a session", "stages.py", "bad = [(p, k) for p, k in scope.changes(ev[\"before\"], ev[\"after\"]) if not sp.write_allowed(p)]", "bad = []",
+     ["test_pipeline.G3Workflow.test_writes_outside_the_stage_scope_are_caught_after_the_session"]),
+    ("write hook allows everything", "hook.py", "    key = WRITE_TOOLS.get(tool)\n    if key is None:\n        return None", "    return None\n    key = WRITE_TOOLS.get(tool)\n    if key is None:\n        return None",
+     ["test_policy_hook.Hook"]),
+    ("sandbox deny list forgets analysis.md", "policy.py", "\"tasks.md\", \"analysis.md\"):", "\"tasks.md\"):",
+     ["test_g3.Policy.test_sandbox_denies_analysis_even_before_it_exists"]),
+    ("stale analysis is accepted at the G3 gate", "stages.py", "    stale = records.problems(root, feature, policy, \"analyze\")\n    if stale:\n        raise Fail(\"the analysis is stale\"", "    stale = []\n    if stale:\n        raise Fail(\"the analysis is stale\"",
+     ["test_g3.Gate.test_stale_analysis_cannot_reach_a_checkpoint_or_approval"]),
+    ("stale tasks are accepted at the G3 gate", "stages.py", "    stale = records.problems(root, feature, policy, \"tasks\")\n    if stale:\n        raise Fail(\"the task list is stale\"", "    stale = []\n    if stale:\n        raise Fail(\"the task list is stale\"",
+     ["test_g3.Gate.test_tasks_nobody_produced_cannot_reach_a_checkpoint"]),
+    ("G2 approval not verified for G3", "stages.py", "    approval.verify(root, feature, \"g2\", policy)\n    hint =", "    hint =",
+     ["test_g3.Gate.test_g3_needs_a_valid_g2_approval"]),
+    ("material finding does not block approval", "validate.py", "        if material:\n            report.error(\"OPEN_FINDING\"", "        if False:\n            report.error(\"OPEN_FINDING\"",
+     ["test_g3.AnalysisValidation.test_material_finding_blocks_approval_whatever_the_record_says"]),
+    ("open upstream feedback does not block the task list", "validate.py", "        if open_tf:\n            report.error(\"OPEN_FEEDBACK\", \"upstream feedback is OPEN", "        if False:\n            report.error(\"OPEN_FEEDBACK\", \"upstream feedback is OPEN",
+     ["test_g3.TasksValidation.test_strict_requires_task_items_and_no_open_feedback"]),
+    ("supersession does not cascade", "approval.py", "    for g in order[order.index(gate):]:", "    for g in [gate]:",
+     ["test_g3.Gate.test_supersession_cascade_per_gate"]),
+    ("earliest stage rule reversed", "validate.py", "return min(ranked)[1] if ranked else None", "return max(ranked)[1] if ranked else None",
+     ["test_g3.AnalysisValidation.test_earliest_stage_rule", "test_g3.Outcomes.test_multiple_findings_go_to_the_earliest_stage"]),
+    ("a mention counts as an answer to feedback", "docs.py", "found |= {m.group(1) for m in ANSWER_RE.finditer(body)}", "found |= set(re.findall(r\"(?:RF|TF|AF)-\\d+\", body))",
+     ["test_validate.Feedback"]),
+    ("empty requirements checklist does not block G1", "validate.py", "        if not items and os.path.isfile(feature.path(\"checklists/requirements.md\")):", "        if False:",
+     ["test_validate.G1.test_strict_requires_checklist_items"]),
+    ("no-progress detection removed", "pipeline.py", "    if count >= 2:", "    if False:",
+     ["test_g3.Dispatcher.test_no_progress_is_detected_within_a_run_only"]),
+    ("backward hops need no confirmation", "pipeline.py", "target, confirm, feedback = \"g1\", True,", "target, confirm, feedback = \"g1\", False,",
+     ["test_g3.Dispatcher.test_feedback_routes_backward_with_confirmation_and_text"]),
+    ("design feedback never counts as addressed", "stages.py", "records.saved_at(root, feature, receiver) < records.saved_at(root, feature, raiser[e[\"source\"]])", "True",
+     ["test_g3.Dispatcher.test_design_feedback_is_addressed_once_planning_ran_after_it_was_raised"]),
+    ("analysis record not written after an Analyze session", "stages.py", "        records_save(root, feature, policy, \"analyze\", run_id, sid, ev)", "        pass",
+     ["test_pipeline.G3Workflow.test_standalone_success_creates_tasks_analysis_and_the_g3_approval"]),
+    ("unanswered feedback does not block G1", "stages.py", "        rf = open_feedback(root, feature, unaddressed_only=True)\n        if rf:\n            raise Fail(\"planning feedback is still unanswered\"", "        rf = []\n        if rf:\n            raise Fail(\"planning feedback is still unanswered\"",
+     ["test_g3.Gate.test_g1_approval_is_blocked_until_each_requirements_feedback_has_an_answer_record"]),
+    ("answered feedback may stay open", "stages.py", "    if reopened:\n        raise Fail(\"answered feedback was left open\"", "    if False:\n        raise Fail(\"answered feedback was left open\"",
+     ["test_g3.Reviewed.test_an_answered_entry_cannot_stay_open_or_be_reused"]),
+    ("record saved although files changed after the session", "stages.py", "    if changed:\n        raise Fail(\"files changed after the %s session ended\"", "    if False:\n        raise Fail(\"files changed after the %s session ended\"",
+     ["test_g3.Reviewed.test_a_record_is_refused_when_a_file_changed_after_the_session_ended"]),
+    ("template sample counted as feedback", "validate.py", "        if match.group(2).strip().startswith(\"[\"):", "        if False:",
+     ["test_g3.Reviewed.test_template_samples_are_not_live_entries"]),
+    ("outcome line decides routing, not open entries", "stages.py", "    if tinfo[\"open_feedback\"]:  # decided", "    if tinfo[\"outcome\"] == validate.TASKS_OUTCOMES[0]:  # decided",
+     ["test_g3.Reviewed.test_an_outcome_line_cannot_hide_open_feedback_from_routing"]),
+    ("revise flag ignored by the dispatcher", "pipeline.py", "    revise_pending = bool(revise) and", "    revise_pending = False and",
+     ["test_g3.Dispatcher.test_revise_reopens_requirements_once"]),
+    ("blocked planning is a failure again", "stages.py", "        if info[\"open_rf\"]:\n            return {\"ready\": False, \"outcome\": \"blocked\"", "        if info[\"open_rf\"]:\n            raise Fail(\"blocked\", \"x\")\n            return {\"ready\": False, \"outcome\": \"blocked\"",
+     ["test_g3.Outcomes.test_g2_outcomes"]),
+]
+
+
+def run(mutation):
+    name, rel, old, new, tests = mutation
+    tmp = tempfile.mkdtemp(prefix="riff-mutation-")
+    try:
+        project = os.path.join(tmp, "p")
+        shutil.copytree(SPECIFY_DIR, os.path.join(project, ".specify"), ignore=shutil.ignore_patterns("runs", "__pycache__", "feature.json"))
+        path = os.path.join(project, ".specify", "riff", "riffsdd", rel)
+        text = open(path).read()
+        if old not in text:
+            return name, "BROKEN MUTATION (text not found)", False
+        open(path, "w").write(text.replace(old, new, 1))
+        results = []
+        for test in tests:
+            proc = subprocess.run([sys.executable, "-W", "ignore", "-m", "unittest", test], cwd=os.path.join(project, ".specify", "riff", "tests"), capture_output=True, text=True, timeout=600)
+            results.append(proc.returncode != 0)
+        return name, "CAUGHT by %d of %d test selector(s)" % (sum(results), len(results)), all(results)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("-k", dest="match", default="")
+    ap.add_argument("--workers", type=int, default=4)
+    args = ap.parse_args()
+    selected = [m for m in MUTATIONS if args.match in m[0]]
+    missed = 0
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        for name, verdict, ok in pool.map(run, selected):
+            print("%-62s -> %s" % (name, verdict if ok else "NOT CAUGHT: " + verdict), flush=True)
+            missed += 0 if ok else 1
+    print("\n%d mutations, %d not caught" % (len(selected), missed))
+    return 1 if missed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

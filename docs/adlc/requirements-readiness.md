@@ -57,6 +57,21 @@ For `collection-view` features, consider explicitly whether relevant (mark each 
 - Platform support: iOS shipping; Android/Web only if specifically in scope, with the exclusion recorded, not parity assumed.
 - Existing performance/validation statements are historical or unverified where documented; a static trace is not runtime proof.
 
+### Requirements gap sweep (Specify and Clarify, every feature)
+
+The dimensions say where to look; this sweep says what usually goes missing. Before a spec is READY, and again in every Clarify session, ask each question below of the actual request. For each one that applies, the spec states the intended behavior with a `PROVIDER` or `APPROVED` source, or records an Open Decision. Where it does not apply, say why in the Readiness row. Do not ask every question of the provider: look it up first (sources in section 3), and ask only what the sources cannot settle.
+
+1. **Resource and instance identity.** Which instance, owner or scope does the request act on? How is it named or selected, and who supplies the identifier? What if two exist, or none?
+2. **Selection and lookup behavior.** What is returned when the key is missing, unknown, stale or ambiguous? Is there a fallback, and does the provider want it?
+3. **Optional, omitted, default and invalid inputs.** What does each optional input mean when omitted? Who decides the default? What happens on a wrong type, range or state? Does an existing default already apply, and is it live (section 3)?
+4. **Empty and duplicate states.** Nothing there yet, nothing left, more than one of the same thing.
+5. **Initialization, ownership, lifecycle and state transitions.** When does the thing exist, who owns it, what ends it, what happens before first use, after a reset, during a change.
+6. **Concurrency and operating conditions.** Which threads or callers, in what order, with what staleness allowed; load, size, build type and platform limits that change the answer.
+7. **Existing behavior and compatibility.** What the system does today for this case (read it, label it), what callers depend on, what must not change.
+8. **Failure behavior and observable acceptance.** What the caller sees when it fails, and for every behavior an acceptance criterion with a named oracle.
+
+Findings are persisted, not conversational: a settled answer goes into the requirement text, a Clarifications bullet and the checklist; an unsettled behavior question is an Open Decision; a fact about current behavior goes into *Current Behavior* with its label; a technical question that would not change intent or acceptance is a Planning note. Nothing important may exist only in a transcript.
+
 ## 3. Knowledge-source protocol
 
 Before stating a fact or recommending an answer, consult what the question needs, in this order, and stop when it is answered. **Do not load the whole KB.**
@@ -94,21 +109,24 @@ Label every non-trivial claim written into a spec or question with exactly one o
 Use the status the source itself states. Do not upgrade a proposed rule to approved, do not downgrade an approved decision because the document that records it is still proposed (say which part is approved), and do not treat source behavior as a contract: code shows what is, not what was decided. Never write that something violates an "approved contract" unless the authority is Approved.
 
 **Source inspection depends on the phase.** The KB is the primary interface; it tells you where to look and is not proof of current behavior.
-- `speckit-specify` is KB-first. Use the request, KB, constraints, standards, recorded decisions and backlog context. Do not investigate implementation internals. A limited interface or contract lookup (does the API/prop exist, what is its declared default) is allowed when the request cannot be understood without it. Unread KB claims are `DOC`.
-- `speckit-clarify` reads one targeted source or test span (not the tree) only when one of these holds: (1) the question depends on the exact current behavior or default of an API or interface; (2) the relevant KB evidence is explicitly unverified, contradicted or outdated; (3) two relevant sources disagree; (4) a recommendation depends on implementation behavior that no reliable evidence establishes. Do not read source for pure product-intent questions. If deeper investigation would not change the requirement, record it as a planning note.
+- `speckit-specify` is KB-first. Use the request, KB, constraints, standards, recorded decisions and backlog context. Do not investigate design. Read source narrowly when the request cannot be understood without it: whether an API, prop, mechanism or identifier exists, what its declared default is, and which existing mechanism the request refers to or would build on. Unread KB claims are `DOC`.
+- `speckit-clarify` is an **independent critical reviewer** of the requirements, not a processor of the Open Decisions Specify left. It runs the gap sweep itself and may read source and tests as far as it needs to understand or challenge a requirements question: follow references (callers, registrations, bindings, configuration) until the evidence is enough, then stop. It reads to find what the requirement must say, not to design the solution. Typical triggers: the question depends on the current behavior, default, identity or selection of an interface or resource; KB evidence is unverified, contradicted or outdated; two sources disagree; a recommendation depends on behavior no reliable evidence establishes; the spec relies on an assumption about what an existing mechanism does. Record what it read, what it did not read and what the evidence shows.
 - Detailed investigation (algorithms, scheduling, performance, alternatives, migration) belongs to planning (G2). If planning shows an approved requirement's intent, scope or acceptance criteria must change, update the spec and bring the affected requirement back to G1. Implementation-only changes do not reopen G1.
 
 When you do read source: label `SRC` only for executable code (a default comes from the declaration, not its doc comment), cite `file:lines @ <short sha>` (`git rev-parse --short HEAD`), and re-read spans changed after `7d2acbe`. Comments, docstrings and README text stay `DOC`; if a comment and the code disagree, record both and the drift (candidate `DD-nn`; do not fix it). If you could not read it, write "not verified: <reason>" and keep the claim at `DOC` or `ASSUMED`. Never present an `APPROVED` contract as observed behavior or the reverse.
 
 Rules:
 - **Scope each evidence claim to what was read, and keep it consistent.** If a claim spans layers (for example a JS wrapper and the native path behind it), label each layer separately: "`SRC` JS wrapper `file:lines @ sha`; native implementation not inspected (`DOC`/`ASSUMED`)". Never write that a method was "inspected" in one place and "not checked" in another: say which part was read. Before saving, search your own spec and checklist for "not verified/not checked/not inspected" and confirm no `SRC` row contradicts it.
+- **Do not invent behavior from names, declarations, comments, legacy mechanisms or unverified knowledge.** That a class, function, flag, comment or registry entry exists does not show it is used, relevant or intended. A claim that something is used, unused, the default or the source of truth needs callers or data flow (`SRC`) or is labelled `DOC`/`ASSUMED`. Before the spec builds on an existing mechanism, establish whether it sits on the path the request concerns.
+- **Use only the labels above.** Your own interpretation offered for the provider to confirm is `REC`. A working assumption is `ASSUMED` and appears in *Assumptions* as UNCONFIRMED with who confirms it. Do not invent other labels (for example "agent reading").
+- **A material assumption is not a parked assumption.** If being wrong would change intended behavior, scope, a default, compatibility, acceptance or the oracle, it is not left as UNCONFIRMED: ask the provider, or record an Open Decision. UNCONFIRMED assumptions may remain only when being wrong would not change any of those; say why. Every UNCONFIRMED assumption and every `REC` the spec relies on is listed in the G1 Record's *Awaiting G1 confirmation* line, which the approval gate shows to the approver.
 - **Requirement intent is never inferred from implementation alone.** Current behavior (`SRC`/`TEST`) goes in *Current Behavior*, not in an FR. An FR needs a provider answer or an `APPROVED` source.
 - When evidence is missing or stale, say so ("not verified", "KB written against `7d2acbe`"). Do not fill the gap with a plausible guess.
 - Uncertain architectural recommendations are stated as `REC` with confidence and what would change them. They are not stated as facts.
 
 ## 4. Questioning and recommendation protocol
 
-Audience: an engineer or PM who may not know this subsystem. Plain, direct language; define a technical term in the same sentence it appears.
+Audience: an engineer or PM who may not know this subsystem. Follow the [writing standard](ADLC.md#writing-standard-for-sdd-artifacts): plain, direct language; define a technical term in the same sentence it appears.
 
 **Which questions, in what order**
 - Ask the question whose answer most changes acceptance behavior, platform scope, user-visible failure, compatibility, safety or the test oracle. Ask those first.
@@ -158,7 +176,8 @@ Audience: an engineer or PM who may not know this subsystem. Plain, direct langu
 | Intent | Observed problem and requested behavior are separate · affected actors are named · every FR has actor, trigger and outcome · every FR traces to a `PROVIDER` or `APPROVED` source · no two requirements state the same behavior |
 | Acceptance | Every FR/NFR has at least one AC · every AC is observable with a named oracle |
 | Scope | In and out of scope are explicit · each exclusion is recorded as a provider decision · each exclusion that meets a risk test (section 1) is a deferral with reason, risk, owner and acceptor · platform scope is explicit (iOS only; no Android/Web assumed) |
-| Open items | No Open Decision is `OPEN` (answered, or an accepted deferral) · no `[NEEDS CLARIFICATION]` marker remains outside accepted deferrals · each assumption names who confirms it |
+| Open items | No Open Decision is `OPEN` (answered, or an accepted deferral) · no `[NEEDS CLARIFICATION]` marker remains outside accepted deferrals · each assumption names who confirms it · no behavior-affecting assumption is parked as UNCONFIRMED (it is answered or an Open Decision) |
+| Gap sweep | Each applicable sweep question (identity, selection, optional/omitted/default/invalid inputs, empty and duplicate states, lifecycle, concurrency, existing behavior, failure behavior) is answered by a requirement or an Open Decision · no claim about existing behavior rests only on a name, declaration or comment |
 | Contracts | Every active conflict with an existing contract or constraint is recorded (section 6) · each active conflict has a developer-chosen resolution and a sufficient rationale · no obligation is recorded as a conflict |
 
 | Conditional (when the dimension is `APPLICABLE`) | Example condition |
@@ -185,7 +204,7 @@ Each part of a baseline row separated by `·` is its own item. Leave out the ite
 - [ ] CHK002 Applicable performance targets are measurable. (D11, NFR-001, OD-003)
 
 ## Summary
-- **Passing**: 1/2 | **Readiness**: NOT READY | **G1 approval**: PENDING (human decision)
+- **Passing**: 1/2 | **Readiness**: NOT READY
 - **Open blockers**: [CHK IDs unchecked; OPEN OD IDs; OPEN conflicts]
 - **Awaiting G1 confirmation**: [CON IDs the developer decided but G1 has not confirmed]
 ```

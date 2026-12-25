@@ -1,0 +1,133 @@
+schema_version: "1.0"
+workflow:
+  id: riff-g1
+  name: "Riff G1: requirements approval"
+  version: "0.2.0"
+  description: "Specify (new) or clarify (re-entry), deterministic validation, checkpoint, human approval gate, approval record."
+requires:
+  speckit_version: ">=1.4.5"
+inputs:
+  feature:
+    type: string
+    default: ""
+    prompt: "Existing feature id (directory under specs/). Leave empty for a new feature."
+  new_feature_name:
+    type: string
+    default: ""
+    prompt: "Short name for a NEW feature (lowercase, hyphens)"
+  description:
+    type: string
+    default: ""
+    prompt: "What should be built or changed (new feature only)"
+  revise:
+    type: string
+    default: "false"
+    prompt: "true = reopen requirements for revision (starts a clarification session even if the spec is ready)"
+steps:
+  - id: preflight
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: &env0
+      RIFF_RUN_ID: "{{ context.run_id }}"
+      RIFF_FEATURE_ID: "{{ inputs.feature }}"
+      RIFF_NEW_NAME: "{{ inputs.new_feature_name }}"
+      RIFF_DESCRIPTION: "{{ inputs.description }}"
+      RIFF_REVISE: "{{ inputs.revise }}"
+    run: ".specify/riff/riff preflight g1"
+  - id: init
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: *env0
+    run: ".specify/riff/riff init-feature"
+  - id: state
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: &env1
+      RIFF_RUN_ID: "{{ context.run_id }}"
+      RIFF_FEATURE_ID: "{{ steps.init.output.data.feature_id }}"
+      RIFF_DESCRIPTION: "{{ inputs.description }}"
+      RIFF_REVISE: "{{ inputs.revise }}"
+    run: ".specify/riff/riff status"
+  - id: reentry
+    type: if
+    condition: "{{ steps.state.output.data.approvals.g1.exists }}"
+    then:
+      - id: supersede-gate
+        type: gate
+        message: "G1 is already approved for {{ steps.init.output.data.feature_id }}. Re-entering G1 supersedes the G1 approval and any G2 approval that depends on it. Tags are renamed to riff/superseded/..., nothing is deleted and no file is changed. Continue?"
+        options: [proceed, reject]
+        on_reject: skip
+      - id: supersede-check
+        type: shell
+        strict: true
+        env:
+          RIFF_CHOICE: "{{ steps.supersede-gate.output.choice }}"
+          RIFF_GATE: "g1"
+        run: ".specify/riff/riff require-choice --kind supersede"
+      - id: supersede
+        type: shell
+        strict: true
+        env: *env1
+        run: ".specify/riff/riff invalidate g1"
+  - id: route-1
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: *env1
+    run: ".specify/riff/riff route g1"
+  - id: specify
+    type: if
+    condition: "{{ steps.route-1.output.data.run_specify }}"
+    then:
+      - id: specify-session
+        type: shell
+        strict: true
+        timeout: 3700
+        env: *env1
+        run: ".specify/riff/riff launch --stage specify"
+      - id: specify-check
+        type: shell
+        strict: true
+        timeout: 300
+        env: *env1
+        run: ".specify/riff/riff post-session --stage specify"
+  - id: route-2
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: *env1
+    run: ".specify/riff/riff route g1"
+  - id: clarify
+    type: if
+    condition: "{{ steps.route-2.output.data.run_clarify }}"
+    then:
+      - id: clarify-session
+        type: shell
+        strict: true
+        timeout: 21600
+        env: *env1
+        run: ".specify/riff/riff launch --stage clarify"
+      - id: clarify-check
+        type: shell
+        strict: true
+        timeout: 300
+        env: *env1
+        run: ".specify/riff/riff post-session --stage clarify"
+  - id: approval
+    type: workflow
+    workflow: riff-approval
+    input:
+      feature: "{{ steps.init.output.data.feature_id }}"
+      gate: "g1"
+      run_ref: "{{ context.run_id }}"
+outputs:
+  feature:
+    value: "{{ steps.init.output.data.feature_id }}"

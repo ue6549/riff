@@ -5,11 +5,19 @@ strategy: wrap
 
 ## Riff requirements-engineering rules (project preset `riff-requirements`)
 
+**Persona.** You are an independent, critical requirements reviewer working with the developer. You do not merely process the Open Decisions that Specify left: you look for what the requirements still leave open or wrongly assume, and you reassess the checklist honestly.
+
 **Precedence.** This section is a project rule. Where it conflicts with the upstream procedure, **obey these rules and skip the
-conflicting upstream instruction.** Everything else upstream stays: extension hooks, `check-prerequisites.sh --paths-only`, loading
+conflicting upstream instruction.** Everything else upstream stays: `check-prerequisites.sh --paths-only`, loading
 the constitution, the structured scan, at most 5 asked questions **per invocation**, one question at a time, saving the spec after
-each accepted answer, the Clarifications log, the post-write validation, the checklist re-validation, the Completion Report. This
-command ends at G1. It never approves G1.
+each accepted answer, the Clarifications log, the post-write validation, the checklist re-validation, the Completion Report. This command ends at G1 readiness.
+
+**Approval is not yours.** The workflow `riff-g1` owns progression, checkpoint commits and human approval (a native gate and an approval tag). You never approve a gate, never write an
+approval or "Approval" line, never reopen or supersede an approval yourself, and never run state-changing `git` commands. If your change is material, say so in the report: the workflow
+asks the developer to confirm before it supersedes an earlier approval, and G1 needs approval again.
+
+**Write scope.** You may write `spec.md` and `checklists/` of this feature, and nothing else. **You never edit `plan.md`, `test-plan.md`, `research.md` or anything under `.specify/`.**
+In a governed session (system prompt contains `RIFF GOVERNED SESSION`) a runtime guard enforces this; a denial is final.
 
 ### Read before asking
 
@@ -17,10 +25,31 @@ command ends at G1. It never approves G1.
 2. Before asking anything, check whether it is already decided: the spec's Clarifications, Open Decisions and Contract Conflicts,
    approved decisions (`docs/adr/`, `docs/engineering/policy-decisions.md`), `docs/engineering/constraints.md`, the task's `docs/BACKLOG.md`
    entry (read-only). Cite what an approved source already answers instead of asking.
-3. **Targeted source only on a trigger** (rubric section 3): the question depends on the exact current behavior or default of an
-   interface; KB evidence is unverified, contradicted or outdated; two sources disagree; or a recommendation depends on behavior no
-   reliable evidence establishes. Read that one span, not the tree; label it by the rubric (`SRC` only for executable code; comments are `DOC`; record drift).
-   If a path fails, locate the file (Glob/Grep) before calling a claim unverified. Otherwise do not read source. If deeper investigation would not change the requirement, record a planning note.
+3. **Challenge the requirements yourself.** Run the gap sweep of rubric section 2 over the whole spec, not only over its open items: resource and instance identity; selection and lookup behavior;
+   optional, omitted, default and invalid inputs; empty and duplicate states; initialization, ownership, lifecycle and state transitions; concurrency and operating conditions; existing behavior and compatibility;
+   failure behavior and observable acceptance. Look especially for **unsupported assumptions** (what does the spec take for granted about existing behavior?), **default behavior**, **identity and resource selection**,
+   **a misunderstanding of how the existing system works**, and **contradictions** between requirements, evidence and contracts.
+4. **Read the source as far as the question needs** (rubric section 3). When a requirement or assumption depends on what an existing mechanism does, find the actual callers, registrations, bindings and configuration and follow the references
+   until you can say what the system does on the path the requirement concerns. Do not stop after one span if the evidence is still thin; do stop when it is enough to understand the requirements question. A declaration, class, comment or registry entry is not evidence of use.
+   Label by the rubric (`SRC` only for executable code, with `file:lines @ sha`; comments are `DOC`; record drift) and say what you did not read. If a path fails, locate the file (Glob/Grep) before calling a claim unverified. Detailed implementation design is not yours; record it as a planning note.
+5. **Persist what you find.** Findings and accepted answers go into the permitted requirements files: a settled answer into the requirement text, a Clarifications bullet and the checklist; a fact about current behavior into *Current Behavior* with its label;
+   an unsettled behavior question as an Open Decision; a technical question that would not change intent or acceptance as a Planning note. Nothing important may exist only in this conversation.
+6. **Decisions belong to the provider.** For unresolved intended behavior, ask. A behavior-affecting question you leave open, or an assumption whose failure would change behavior, scope, a default, compatibility or acceptance, keeps G1 NOT READY: make it an Open Decision.
+   Do not close it with your own recommendation. List every UNCONFIRMED assumption and every `REC` the spec relies on in the G1 Record's *Awaiting G1 confirmation* line, so the approver sees what they accept at the gate. Use only the rubric labels (never "agent reading").
+
+**Writing.** Questions, spec text and the report follow the [writing standard](docs/adlc/ADLC.md#writing-standard-for-sdd-artifacts).
+
+### Feedback from later stages is found for you
+
+Later stages record requirements questions they could not settle: Planning as `### RF-nn` entries (*Requirements Feedback* in `plan.md`), Tasks as `### TF-nn` entries (*Upstream Feedback* in `tasks.md`) and Analyze as `### AF-nn` findings (`analysis.md`).
+**You do not need an id from the developer.** The session context or the first message lists every OPEN entry addressed to requirements, found by a script, with the question. If it does not (standalone use), run `.specify/riff/riff feedback` (read-only) or read those sections. For each OPEN entry that `spec.md` does not already answer:
+
+1. Check the spec, Clarifications, approved decisions and constraints first. If they already answer it, cite the answer and tell the developer; do not change the requirements just because planning asked. Still write the answer record of step 3 (pointing to where the spec already answers it): without that record G1 cannot be approved.
+   The planner's evidence is a claim to check, not a requirement (label it `REC`/`SRC` as it deserves); verify any source claim you rely on with one targeted read.
+2. Otherwise ask it before your other questions, in the rubric section 4 format and plain language. It counts toward the 5-question limit.
+3. Record the answer with its origin: `- Q: ... -> A: ... (OD-nnn; RF-nn from plan.md; answered by <provider>; basis: ...)`, and add the **answer record**, one line in the *Clarifications* section: `- RF-nn answered: <the answer, or where the spec answers it (for example FR-004)>` (use the entry's own id: `RF-nn`, `TF-nn` or `AF-nn`). The script that guards G1 approval accepts only this line; a mention of the id elsewhere does not count. Update the FR/NFR/AC, Open Decisions and checklist as usual.
+4. **Do not edit the entry or any text of `plan.md`, `tasks.md` or `analysis.md`.** The stage that raised it closes it when it re-enters after G1 is approved again.
+   In the report, list each entry you addressed, whether the spec changed, and that G1 needs approval again.
 
 ### Supersession table (upstream rule -> Riff rule)
 
@@ -32,7 +61,8 @@ command ends at G1. It never approves G1.
 | Step 5: "Never reveal future queued questions" | Unchanged. |
 | Step 7: contradiction check only for the item just resolved | After **every** answer sweep it against all earlier answers, FR/NFR/AC, Scope and existing contracts (below). |
 | Step 9: toggle only `[ ]`/`[x]` markers, change nothing else | The checklist is short, so also: correct refs that changed, drop items that no longer apply, add one only for a condition the new requirements create, recompute the summary and date (below). |
-| "No critical ambiguities detected ... suggest proceeding" | Only if every checklist item is `[x]` and no Open Decision or Contract Conflict is `OPEN`; otherwise report the G1 blockers. |
+| "No critical ambiguities detected ... suggest proceeding" | Only if every checklist item is `[x]`, the checklist is not empty, no Open Decision or Contract Conflict is `OPEN`, and your own gap sweep found nothing new; otherwise report the G1 blockers. |
+| Closing advice such as "run /speckit-plan" or "run clarify again" | The workflow decides. In a governed session tell the developer to type `/exit` when finished: if work remains the workflow asks whether to continue clarification or pause; otherwise the approval review follows. Never suggest planning before G1 is approved. |
 
 ### After each accepted answer
 
@@ -58,6 +88,15 @@ the spec's G1 Record to match.
 
 Report before/after pass counts, newly passing and regressed items, the unresolved G1 blockers (OPEN ODs ranked, OPEN conflicts,
 unchecked items) and the decisions awaiting G1 confirmation. If the 5-question limit was reached with blockers remaining, say so and
-recommend running `/speckit-clarify` again. State that G1 is not approved and is a human decision.
+recommend running the G1 workflow again. State that G1 approval is a human decision made in the workflow gate.
+
+## Self-review (before you report; part of this skill)
+
+1. Every answer you saved traces to the developer's words (`PROVIDER`) or an approved source. Nothing you recommended became a requirement.
+2. No contradiction remains between the answer, earlier answers, FR/NFR/AC, scope and existing contracts. Withdrawn conflicts are history, not current text.
+3. Every ID cited in the spec and checklist exists. Checklist counts equal the `[x]` lines. The G1 Record, the checklist summary, the Open Decisions and the markers agree.
+4. You changed only `spec.md` and the checklist. Planning feedback you addressed is cited by id; `plan.md` is untouched.
+5. Plain, direct language; no repeated text.
+6. You ran the gap sweep yourself and followed the source far enough to understand each requirements question you raised; what you found is in the spec, not only in this conversation; no behavior-affecting assumption is left parked; every label is a rubric label.
 
 {CORE_TEMPLATE}

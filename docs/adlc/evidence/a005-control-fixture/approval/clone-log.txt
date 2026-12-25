@@ -1,0 +1,6 @@
+016754fe4859ca7bb46fdf4e9896a2c961d07544 checkpoint(g1): G1 artifacts for review [003-cache-clear-count]
+f0919ca90966a3a25cd6f46c527d76e54613891a checkpoint(g1): G1 artifacts for review [001-layoutcache-section-count]
+1dea2f7069d2566838b52528647cbd391d0ea46f trial snapshot (disposable)
+dcb47c8d12a41a19f14fef3e23dbedf7ea6929fc chore(adlc): adopt Spec Kit and complete M1 requirements workflow
+8d4a95765814e0423fa07223db134dbb3f46c5bb docs(stage1): close foundation after independent acceptance
+dd3d29a0f1162318cf3e65b9f1909bc18a52e790 docs(stage1): correct Run 3 status and remove local memory path

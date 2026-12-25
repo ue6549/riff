@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "stages": {
+    "specify": {
+      "write": [
+        "{feature}/spec.md",
+        "{feature}/checklists/**"
+      ],
+      "approval_gate": "g1"
+    },
+    "clarify": {
+      "write": [
+        "{feature}/spec.md",
+        "{feature}/checklists/**"
+      ],
+      "approval_gate": "g1"
+    },
+    "plan": {
+      "write": [
+        "{feature}/plan.md",
+        "{feature}/test-plan.md",
+        "{feature}/research.md",
+        "{feature}/data-model.md",
+        "{feature}/contracts/**"
+      ],
+      "approval_gate": "g2"
+    },
+    "tasks": {
+      "write": [
+        "{feature}/tasks.md"
+      ],
+      "approval_gate": "g3"
+    },
+    "analyze": {
+      "write": [
+        "{feature}/analysis.md"
+      ],
+      "approval_gate": "g3"
+    }
+  },
+  "gates": {
+    "g1": {
+      "artifacts": [
+        "{feature}/spec.md",
+        "{feature}/checklists/requirements.md"
+      ],
+      "watch": [
+        "{feature}/spec*.md",
+        "{feature}/checklists/**"
+      ]
+    },
+    "g2": {
+      "artifacts": [
+        "{feature}/plan.md",
+        "{feature}/test-plan.md",
+        "{feature}/research.md",
+        "{feature}/data-model.md",
+        "{feature}/contracts/**"
+      ],
+      "watch": [
+        "{feature}/plan.md",
+        "{feature}/test-plan.md",
+        "{feature}/research.md",
+        "{feature}/data-model.md",
+        "{feature}/contracts/**"
+      ],
+      "requires": "g1"
+    },
+    "g3": {
+      "artifacts": [
+        "{feature}/tasks.md",
+        "{feature}/analysis.md"
+      ],
+      "watch": [
+        "{feature}/tasks.md",
+        "{feature}/analysis.md"
+      ],
+      "requires": "g2"
+    }
+  },
+  "control_state": [
+    ".git/**",
+    ".claude/**",
+    ".specify/**"
+  ],
+  "git_sandbox_deny": [
+    "refs",
+    "objects",
+    "HEAD",
+    "packed-refs",
+    "config",
+    "hooks",
+    "riff"
+  ],
+  "outside_repo_protected_suffixes": [
+    "/.claude",
+    "/.ssh",
+    "/.gitconfig",
+    "/.zshrc",
+    "/.bashrc",
+    "/.profile"
+  ]
+}

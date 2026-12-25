@@ -1,0 +1,4 @@
+#!/bin/sh
+# Entry point for Riff SDD gate tooling (workflows call this; agents may only run: riff feedback, riff status).
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" exec python3 -B -m riffsdd "$@"

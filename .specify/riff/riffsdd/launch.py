@@ -1,0 +1,316 @@
+"""Interactive launcher for one Claude Code session in a workflow shell step.
+
+- stdin stays as inherited (re-opening it as /dev/tty crashes Claude Code: kqueue EINVAL); stdout/stderr go to the tty device.
+- Per-session settings (hook + sandbox) are generated from policy.json; no permission rule is added or changed.
+- On timeout, SIGTERM/SIGHUP or workflow death the whole descendant tree is killed. Nothing is restored or deleted."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+from . import policy as pol
+from . import scope
+from .common import Fail, Feature, git_path, notify
+
+DEFAULT_TIMEOUT = 3300  # seconds; the workflow step timeout must be larger so this watchdog fires first
+NAMESPACE = uuid.UUID("6f0b8d52-7f0e-4a73-9f58-0a6c2f5a1d11")
+SETTINGS_FLAGS = ("disableAllHooks", "allowManagedHooksOnly")
+
+
+def session_id(run_id, stage, attempt):
+    return str(uuid.uuid5(NAMESPACE, "%s:%s:%d" % (run_id, stage, attempt)))
+
+
+def next_attempt(root, run_id, stage):
+    attempts = [e.get("attempt", 0) for e in iter_evidence(root) if e.get("run_id") == run_id and e.get("stage") == stage]
+    return (max(attempts) if attempts else 0) + 1
+
+
+def iter_evidence(root):
+    d = scope.sessions_dir(root)
+    for name in sorted(os.listdir(d)):
+        if name.endswith(".json") and not name.endswith(".settings.json"):
+            try:
+                with open(os.path.join(d, name)) as handle:
+                    yield json.load(handle)
+            except (OSError, ValueError):
+                continue
+
+
+def latest_evidence(root, run_id, stage):
+    found = [e for e in iter_evidence(root) if e.get("run_id") == run_id and e.get("stage") == stage]
+    return max(found, key=lambda e: e.get("attempt", 0)) if found else None
+
+
+def hook_command(root):
+    return "env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=%s %s -B -m riffsdd hook" % (shell_quote(os.path.join(root, ".specify", "riff")), shell_quote(sys.executable))
+
+
+def shell_quote(text):
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def build_settings(root, stage, feature, policy):
+    """Per-session settings for `claude --settings`, generated from the one stage policy. Permissions are not touched.
+    1. Native sandbox: denyWrite for every repository path the stage may not write (Bash and every subprocess; no command parsing).
+    2. A small hook for the Write/Edit tools: the allowlist that native rules cannot express (see hook.py)."""
+    sp = pol.StagePolicy(policy, stage, feature.rel)
+    return {"hooks": {"PreToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit",
+                                       "hooks": [{"type": "command", "command": hook_command(root)}]}]},
+            "sandbox": {"enabled": True, "allowUnsandboxedCommands": False, "filesystem": {"denyWrite": sp.sandbox_deny_paths(root)}}}
+
+
+def disallowed_tools(root, stage, feature, policy):
+    """Native deny rules passed on the command line (`--disallowedTools`) for the Edit/Write tools on every path the stage may not write.
+    Measured on Claude Code 2.1.323: the same rules inside a settings file were not enforced for the file tools; the command-line flag is."""
+    return [pol.edit_rule(root, p) for p in pol.StagePolicy(policy, stage, feature.rel).sandbox_deny_paths(root)]
+
+
+def sandbox_available():
+    """The sandbox denyWrite list only protects Bash writes where the OS sandbox exists (macOS Seatbelt, Linux bubblewrap)."""
+    if sys.platform == "darwin":
+        return os.path.exists("/usr/bin/sandbox-exec")
+    if sys.platform.startswith("linux"):
+        return shutil.which("bwrap") is not None
+    return False
+
+
+def static_checks():
+    """Fail closed when the guard cannot be active: OS sandbox missing, or hooks visibly disabled in settings we can read."""
+    if not sandbox_available():
+        raise Fail("OS sandbox unavailable", "this platform has no supported sandbox (macOS sandbox-exec or Linux bwrap), so Bash writes could not be confined",
+                   None, "Governed sessions do not start without it. Use a supported machine.")
+    home = os.path.expanduser("~")
+    for path in (os.path.join(home, ".claude", "settings.json"), os.path.join(home, ".claude", "settings.local.json")):
+        try:
+            with open(path) as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        for flag in SETTINGS_FLAGS:
+            if data.get(flag):
+                raise Fail("runtime guard disabled", "%s sets %s, so the PreToolUse guard would not run" % (path, flag), [path],
+                           "Remove the setting for governed sessions; the workflow will not start without the guard.")
+
+
+def selftest_hook(root, settings, stage, feature, sid):
+    """Run the configured hook command with one denied and one allowed write. Raises Fail if it does not behave."""
+    command = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    env = dict(os.environ, RIFF_ROOT=root, RIFF_STAGE=stage, RIFF_FEATURE=feature.id, RIFF_SESSION=sid + "-selftest")
+    allowed = os.path.join(root, feature.rel, {"plan": "plan.md", "tasks": "tasks.md", "analyze": "analysis.md"}.get(stage, "spec.md"))
+    probes = [(os.path.join(root, "AGENTS.md"), True), (allowed, False)]
+    for target, expect_deny in probes:
+        payload = {"tool_name": "Write", "tool_input": {"file_path": target}, "cwd": root}
+        proc = subprocess.run(command, shell=True, input=json.dumps(payload), capture_output=True, text=True, env=env, cwd=root)
+        try:
+            denied = json.loads(proc.stdout or "{}").get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
+        except ValueError:
+            denied = None
+        if denied is None or denied != expect_deny:
+            raise Fail("runtime guard self-test failed", "the hook command gave %r for a write to %s (expected %s). stderr: %s" % (proc.stdout[:120], os.path.relpath(target, root), "deny" if expect_deny else "allow", proc.stderr.strip()[:120]),
+                       [".specify/riff"], "Fix the guard (python3 -m riffsdd hook) before starting a governed session. The session was not started.")
+    try:
+        os.remove(os.path.join(scope.sessions_dir(root), sid + "-selftest.hooklog"))
+    except OSError:
+        pass
+
+
+def descendants(pid):
+    proc = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True)
+    children = {}
+    for line in proc.stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            children.setdefault(int(parts[1]), []).append(int(parts[0]))
+    out, stack = [], [pid]
+    while stack:
+        for child in children.get(stack.pop(), []):
+            out.append(child)
+            stack.append(child)
+    return out
+
+
+def kill_tree(pid, grace=3.0):
+    """Terminate `pid` and every descendant (found before and after the first signal). Returns survivors."""
+    seen = set(descendants(pid)) | {pid}
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for target in sorted(seen, reverse=True):
+            try:
+                os.kill(target, sig)
+            except (ProcessLookupError, PermissionError):
+                pass
+        deadline = time.time() + (grace if sig == signal.SIGTERM else 1.0)
+        while time.time() < deadline and any(_alive(t) for t in seen):
+            time.sleep(0.1)
+        seen |= set(descendants(pid))
+        if not any(_alive(t) for t in seen):
+            return []
+    return [t for t in seen if _alive(t)]
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    proc = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return bool(proc.stdout.strip()) and not proc.stdout.strip().startswith("Z")
+
+
+def tool_use_count(sid, root=None):
+    """Diagnostic only: unique Write/Edit/Bash tool calls in Claude's transcript for this session, de-duplicated by tool_use id
+    (None if the transcript is not found). Claude also logs request records that replay earlier calls; those are not new calls."""
+    base = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+    if not os.path.isdir(base):
+        return None
+    for dirpath, _dirs, files in os.walk(base):
+        if sid + ".jsonl" in files:
+            ids = set()
+            with open(os.path.join(dirpath, sid + ".jsonl")) as handle:
+                for line in handle:
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        continue
+                    content = (record.get("message") or {}).get("content") if record.get("type") == "assistant" else None
+                    for block in content if isinstance(content, list) else []:
+                        if block.get("type") == "tool_use" and block.get("name") in ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"):
+                            ids.add(block.get("id"))
+            return len(ids)
+    return None
+
+
+STAGE_PERSONA = {
+    "specify": "You are a requirements analyst defining what must be delivered. Skill: /speckit-specify.",
+    "clarify": "You are a requirements analyst resolving open requirements with the developer. Skill: /speckit-clarify.",
+    "plan": "You are a software architect and test architect producing the plan, research and test plan. Skill: /speckit-plan.",
+    "tasks": "You are an engineering lead turning the approved requirements, plan and test plan into an ordered task list an executor can follow without redesign. Skill: /speckit-tasks.",
+    "analyze": "You are an independent engineering reviewer assessing the requirements, plan, test plan and tasks together, writing only your analysis. Skill: /speckit-analyze.",
+}
+
+
+def system_prompt(stage, feature, sid, run_id):
+    return ("RIFF GOVERNED SESSION. Stage: %s. Feature: %s (directory %s). Session id: %s. Workflow run: %s.\n"
+            "A deterministic workflow started this session. It owns progression and human approval; you never approve a gate and never create tags or commits. "
+            "Write only the files the stage permits; runtime permissions deny other writes, and a denial is final (do not look for another way). "
+            "Do not edit approval records, workflow state, skills, templates, scripts or product source. Do not run git commands that change state.\n%s"
+            % (stage, feature.id, feature.rel, sid, run_id, STAGE_PERSONA[stage]))
+
+
+FEEDBACK_INTRO = {
+    "clarify": "Feedback awaiting clarification (from plan.md, tasks.md or analysis.md; discovered by script):",
+    "plan": "Feedback from later stages awaiting a design or verification decision (from tasks.md or analysis.md; discovered by script):",
+    "tasks": "Analysis findings assigned to the task list (from analysis.md; discovered by script):",
+}
+
+
+def initial_prompt(stage, feature, description, feedback_text):
+    extra = ("\n\n" + FEEDBACK_INTRO[stage] + "\n" + feedback_text) if feedback_text and stage in FEEDBACK_INTRO else ""
+    if stage == "specify":
+        return "/speckit-specify %s\n\n(The feature %s is already initialized by the workflow; do not run create-new-feature. Fill its spec.md and requirements checklist.)" % (description, feature.id)
+    return "/speckit-%s (feature %s)%s" % (stage, feature.id, extra)
+
+
+def launch(root, stage, feature, run_id, description="", feedback_text="", timeout=None, claude="claude"):
+    from .common import current_branch
+    policy = pol.load_policy()
+    if not sys.stdin.isatty():
+        raise Fail("no terminal", "stdin is not a terminal; an interactive Claude Code session needs one", None,
+                   "Run the workflow from a real terminal: specify workflow run <id> ...")
+    try:
+        tty_path = os.ttyname(0)
+    except OSError as exc:
+        raise Fail("no terminal", "cannot name the controlling terminal (%s)" % exc)
+    exe = shutil.which(claude)
+    if not exe:
+        raise Fail("claude not found", "`%s` is not on PATH" % claude, None, "Install Claude Code or fix PATH, then resume the workflow.")
+    static_checks()
+    attempt = next_attempt(root, run_id, stage)
+    sid = session_id(run_id, stage, attempt)
+    settings = build_settings(root, stage, feature, policy)
+    settings_path = os.path.join(scope.sessions_dir(root), sid + ".settings.json")
+    with open(settings_path, "w") as handle:
+        json.dump(settings, handle, indent=1)
+    selftest_hook(root, settings, stage, feature, sid)
+    before = scope.snapshot(root)
+    limit = int(timeout or os.environ.get("RIFF_SESSION_TIMEOUT") or DEFAULT_TIMEOUT)
+    evidence = {"session": sid, "run_id": run_id, "stage": stage, "attempt": attempt, "feature": feature.id, "started_at": time.time(),
+                "status": "started", "timeout": limit, "before": before, "branch": current_branch(root)}
+    scope.save(root, sid, evidence)
+    env = dict(os.environ, RIFF_ROOT=root, RIFF_STAGE=stage, RIFF_FEATURE=feature.id, RIFF_SESSION=sid, RIFF_RUN_ID=run_id,
+               SPECIFY_FEATURE_DIRECTORY=feature.rel, SPECIFY_FEATURE_NO_PERSIST="1")
+    args = [exe, "--settings", settings_path, "--disallowedTools=" + ",".join(disallowed_tools(root, stage, feature, policy)), "--session-id", sid, "--name", "riff-%s-%s" % (stage, feature.id),
+            "--append-system-prompt", system_prompt(stage, feature, sid, run_id), initial_prompt(stage, feature, description, feedback_text)]
+    state = {"reason": None}
+    tty = open(tty_path, "w")
+    tty.write("\n[riff] starting %s session | feature %s | workflow run %s | session %s (attempt %d). Type /exit when the agent says it is finished.\n" % (stage, feature.id, run_id, sid[:8], attempt))
+    tty.flush()
+    child = subprocess.Popen(args, stdin=None, stdout=tty, stderr=tty, cwd=root, env=env,
+                             preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+    parent = os.getppid()
+    # A guardian in its own session outlives a SIGKILLed launcher and then stops the agent tree (no orphaned agent).
+    subprocess.Popen([sys.executable, "-B", "-m", "riffsdd", "guard", str(os.getpid()), str(child.pid)], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                     env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=os.path.join(root, ".specify", "riff")))
+
+    def stop(reason):
+        if state["reason"] is None:
+            state["reason"] = reason
+            kill_tree(child.pid)
+
+    def on_signal(signum, _frame):
+        stop("signal-%s" % signal.Signals(signum).name)
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, on_signal)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl-C belongs to Claude Code's prompt, not to the launcher
+    start = time.time()
+
+    def watchdog():
+        while child.poll() is None:
+            if time.time() - start > limit:
+                stop("timeout")
+            elif os.getppid() != parent:
+                stop("workflow-process-died")
+            time.sleep(1)
+    threading.Thread(target=watchdog, daemon=True).start()
+    code = child.wait()
+    survivors = descendants(child.pid) if state["reason"] else []
+    after = scope.snapshot(root)
+    logpath = os.path.join(scope.sessions_dir(root), sid + ".hooklog")
+    entries = []
+    if os.path.isfile(logpath):
+        with open(logpath) as handle:
+            entries = [json.loads(line) for line in handle if line.strip()]
+    evidence.update({"status": "ended", "ended_at": time.time(), "exit_code": code, "termination": state["reason"] or "exited",
+                     "after": after, "hook_calls": len(entries), "hook_denials": sum(1 for e in entries if e.get("decision") == "deny"),
+                     "transcript_tool_calls": tool_use_count(sid, root)})
+    scope.save(root, sid, evidence)
+    tty.write("\n[riff] session %s ended: exit=%s termination=%s hook calls=%d denied=%d | feature %s | workflow run %s\n" % (sid[:8], code, evidence["termination"], evidence["hook_calls"], evidence["hook_denials"], feature.id, run_id))
+    tty.flush()
+    if state["reason"]:
+        raise Fail("session was terminated", "the session ended by %s after %ds; the whole process tree was stopped" % (state["reason"], time.time() - start), None,
+                   "Your files were not changed or restored. Run `specify workflow resume %s` to start a fresh session, or fix the cause first." % run_id)
+    if code != 0:
+        raise Fail("agent exited with an error", "claude exited with code %s" % code, None, "Check the session output above, then run `specify workflow resume %s`." % run_id)
+    return evidence
+
+
+def guard(launcher_pid, child_pid):
+    """Guardian loop: when the launcher dies while the agent still runs, kill the agent's process tree."""
+    while _alive(child_pid):
+        if not _alive(launcher_pid):
+            kill_tree(child_pid)
+            return 0
+        time.sleep(0.5)
+    return 0

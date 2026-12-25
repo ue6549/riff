@@ -1,21 +1,24 @@
 # Feature Specification: [FEATURE NAME]
 
+<!-- Writing: follow docs/adlc/ADLC.md#writing-standard-for-sdd-artifacts (plain active English, readable text next to every ID). -->
+
 **Feature Branch**: `[###-feature-name]`
 
 **Created**: [DATE]
 
-**Status**: Draft (G1 not approved)
+**Status**: Draft (gate state lives only in the G1 Record below)
 
 **Input**: User description: "$ARGUMENTS"
 
 **Backlog ID**: [e.g. B1.16, or NONE]. `docs/BACKLOG.md` stays canonical; do not change its status or priority from here.
 
-**Requirements provider / approver (G1)**: [name, or UNASSIGNED]
+**Requirements provider (the human who decides intent and reviews G1)**: [name, or UNASSIGNED]
 
 **Requirements checklist**: [checklists/requirements.md] (short yes/no checks; G1 evidence, not approval)
 
 <!--
   RIFF OVERRIDE of the Spec Kit core spec-template (project-local, .specify/templates/overrides/).
+  Persona: requirements analyst defining what must be delivered.
   Lifecycle: docs/adlc/ADLC.md. Completeness rubric, evidence labels and questioning protocol: docs/adlc/requirements-readiness.md.
   Rules for the agent:
   - Requirements only: behavior, scope, scenarios, acceptance. No design, no solution selection.
@@ -42,7 +45,8 @@
 ## Clarifications
 
 <!-- Maintained by /speckit-clarify: one `### Session YYYY-MM-DD` per day, one bullet per accepted answer:
-     `- Q: ... -> A: ... (OD-nnn; answered by <provider>; basis: <label + ref>)`. Leave empty until a session runs. -->
+     `- Q: ... -> A: ... (OD-nnn; answered by <provider>; basis: <label + ref>)`. For each planning question (RF-nn) also add the line
+     `- RF-nn answered: <answer, or where the spec answers it>` (the same for a `TF-nn` from tasks.md or an `AF-nn` from analysis.md). Leave empty until a session runs. -->
 
 ## Current Behavior (Evidence, Not Intent)
 
@@ -142,7 +146,7 @@
 
 ## Contract Conflicts *(only when a requirement conflicts with an existing rule; otherwise write "none found" and what was checked)*
 
-<!-- Rubric section 6. The developer operating the workflow decides; the agent never records approval. Status: OPEN | DECIDED (G1 confirmation pending) | G1-CONFIRMED (written by a human at the gate only) | WITHDRAWN (a later answer removed the contradiction; keep the row as history and say the current requirement complies). Contradiction only: a rule that merely adds work is an `Obligation:` Planning note.
+<!-- Rubric section 6. The developer operating the workflow decides; the agent never records approval. Status: OPEN | DECIDED (G1 confirmation pending) | WITHDRAWN (a later answer removed the contradiction; keep the row as history and say the current requirement complies). Contradiction only: a rule that merely adds work is an `Obligation:` Planning note.
      Authority of the existing rule: Approved | Proposed | Unconfirmed (say which part, cite ID). Link each row to its Open Decision. -->
 
 | ID | New requirement | Existing rule (ID, authority) | Conflict (one line, plain language) | Options | Developer's choice and rationale (PROVIDER) | Status | KB / ADR update needed |
@@ -151,7 +155,7 @@
 
 ## Open Decisions *(blocks G1 unless accepted as risk/deferral)*
 
-| ID | Question | Why it matters (acceptance / scope / compat / safety / oracle) | Options and consequences | Status (OPEN / ANSWERED / ACCEPTED-DEFERRAL) | Answer, answerer, date |
+| ID | Question | Why it matters (acceptance / scope / compat / safety / oracle) | Options and consequences | Status (OPEN / ANSWERED / ACCEPTED-DEFERRAL / WITHDRAWN) | Answer, answerer, date |
 |---|---|---|---|---|---|
 | OD-001 | | | | OPEN | |
 
@@ -175,12 +179,12 @@
 
 ## Assumptions
 
-- [Each assumption labelled with who confirmed it, or UNCONFIRMED]
+- A-001 (`ASSUMED`): [the assumption]. Confirmed by [who, when] | UNCONFIRMED: [who must confirm, and why being wrong would not change behavior, scope, a default, compatibility or acceptance. If it would, this is an Open Decision, not an assumption]
 
 ## G1 Record
 
 - **Readiness result**: [NOT READY | READY FOR G1 REVIEW]. Reasons: [...]
 - **Requirements checklist**: [n/N items passing; unchecked CHK IDs]
 - **Open blockers**: [OD IDs still OPEN; CON IDs still OPEN]
-- **Awaiting G1 confirmation**: [CON IDs DECIDED; accepted deferrals]
-- **Approval**: [requirements owner, date, or PENDING]. G1 is human-only; the agent never marks it approved.
+- **Awaiting G1 confirmation**: [CON IDs DECIDED; accepted deferrals; every UNCONFIRMED assumption (A-nn) and every REC the spec relies on; or none]
+<!-- Script-checked against the artifacts. The agent assesses readiness; it never records approval. G1 approval is a native workflow gate and a git tag, not a field in this file. -->

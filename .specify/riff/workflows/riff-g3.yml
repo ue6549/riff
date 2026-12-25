@@ -1,0 +1,128 @@
+schema_version: "1.0"
+workflow:
+  id: riff-g3
+  name: "Riff G3: tasks and analysis approval"
+  version: "0.1.0"
+  description: "Verify G2 approval, task breakdown and independent analysis (each only when not current), deterministic outcome, then the shared checkpoint and approval workflow. A blocked or draft result is an outcome, not a failure."
+requires:
+  speckit_version: ">=1.4.5"
+inputs:
+  feature:
+    type: string
+    default: ""
+    prompt: "Feature id (directory under specs/) with an approved G2"
+  revise:
+    type: string
+    default: "false"
+    prompt: "true = run a task breakdown session even when the tasks are current and ready"
+steps:
+  - id: preflight
+    type: shell
+    strict: true
+    timeout: 180
+    output_format: json
+    env: &env
+      RIFF_RUN_ID: "{{ context.run_id }}"
+      RIFF_FEATURE_ID: "{{ inputs.feature }}"
+      RIFF_REVISE: "{{ inputs.revise }}"
+    run: ".specify/riff/riff preflight g3"
+  - id: state
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: *env
+    run: ".specify/riff/riff status"
+  - id: reentry
+    type: if
+    condition: "{{ steps.state.output.data.approvals.g3.exists }}"
+    then:
+      - id: supersede-gate
+        type: gate
+        message: "G3 is already approved for {{ inputs.feature }}. Re-entering G3 supersedes that approval (the tag is renamed to riff/superseded/..., nothing is deleted and no file is changed). Continue?"
+        options: [proceed, reject]
+        on_reject: skip
+      - id: supersede-check
+        type: shell
+        strict: true
+        env:
+          RIFF_CHOICE: "{{ steps.supersede-gate.output.choice }}"
+          RIFF_GATE: "g3"
+        run: ".specify/riff/riff require-choice --kind supersede"
+      - id: supersede
+        type: shell
+        strict: true
+        env: *env
+        run: ".specify/riff/riff invalidate g3"
+  - id: route-1
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env: *env
+    run: ".specify/riff/riff route g3"
+  - id: tasks
+    type: if
+    condition: "{{ steps.route-1.output.data.run_tasks }}"
+    then:
+      - id: tasks-session
+        type: shell
+        strict: true
+        timeout: 21600
+        env: *env
+        run: ".specify/riff/riff launch --stage tasks"
+      - id: tasks-check
+        type: shell
+        strict: true
+        timeout: 300
+        env: *env
+        run: ".specify/riff/riff post-session --stage tasks"
+  - id: route-2
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      RIFF_RUN_ID: "{{ context.run_id }}"
+      RIFF_FEATURE_ID: "{{ inputs.feature }}"
+      RIFF_REVISE: "false"
+    run: ".specify/riff/riff route g3"
+  - id: analyze
+    type: if
+    condition: "{{ steps.route-2.output.data.run_analyze }}"
+    then:
+      - id: analyze-session
+        type: shell
+        strict: true
+        timeout: 21600
+        env: *env
+        run: ".specify/riff/riff launch --stage analyze"
+      - id: analyze-check
+        type: shell
+        strict: true
+        timeout: 300
+        env: *env
+        run: ".specify/riff/riff post-session --stage analyze"
+  - id: final
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env: *env
+    run: ".specify/riff/riff final g3"
+  - id: approval
+    type: if
+    condition: "{{ steps.final.output.data.ready }}"
+    then:
+      - id: approval-workflow
+        type: workflow
+        workflow: riff-approval
+        input:
+          feature: "{{ inputs.feature }}"
+          gate: "g3"
+          run_ref: "{{ context.run_id }}"
+outputs:
+  feature:
+    value: "{{ inputs.feature }}"
+  outcome:
+    value: "{{ steps.final.output.data.outcome }}"

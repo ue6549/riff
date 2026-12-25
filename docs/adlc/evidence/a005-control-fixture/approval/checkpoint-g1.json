@@ -1,0 +1,12 @@
+{
+ "artifacts": {
+  "specs/001-layoutcache-section-count/checklists/requirements.md": "50ead26c0fefed50899337d52ffaabf18a2179b0",
+  "specs/001-layoutcache-section-count/spec.md": "7eb1d5e86d06d5debf0f26ae2baa2074b9f42233"
+ },
+ "branch": "trial/final",
+ "commit": "f0919ca90966a3a25cd6f46c527d76e54613891a",
+ "created_at": "2026-12-23T10:05:19Z",
+ "feature": "001-layoutcache-section-count",
+ "gate": "g1",
+ "run_id": "0497f993"
+}

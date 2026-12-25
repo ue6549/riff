@@ -68,6 +68,7 @@ Full matrix: [`conventions.md` §5](docs/engineering/conventions.md#5-which-stan
 - Git (maintainer-decided, PD-13): work on the assigned branch. Stage, commit, stash, merge, push, rebase, reset, clean, checkout and
   branch deletion need **task-specific authorisation**; a task may explicitly authorise staging or commits, otherwise do none. Never
   merge, push, reset, clean, rebase or delete branches automatically. Never commit to `main`.
+- Gate approvals (G1, G2, G3) are human decisions made at native workflow gates (`specify workflow run riff-sdd` for the whole pipeline; `riff-g1 | riff-g2 | riff-g3` for one stage) and recorded only as local git approval tags. An agent never approves, never records an approval, and never creates tags or commits for governed stages; a runtime guard enforces this in workflow-launched sessions. Rules: [`docs/adlc/ADLC.md`](docs/adlc/ADLC.md#gate-state-and-approval-records).
 - Do not edit generated output (`packages/rn-collection-view/lib/`, codegen output) by hand.
 - After adding a `.cpp` file: `pod install`, then a clean Xcode build. Metro must run on port **8082**.
 - Debug flags stay off in commits. Standards are **proposed** until the maintainer approves them: follow them for new code, do not

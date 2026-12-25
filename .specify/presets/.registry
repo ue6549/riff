@@ -2,9 +2,9 @@
   "schema_version": "1.0",
   "presets": {
     "riff-requirements": {
-      "version": "0.1.0",
+      "version": "0.4.0",
       "source": "local",
-      "manifest_hash": "sha256:74433e39ee12dbe3afaab3d6b79961d0bb51b4a65938826041950ef221725294",
+      "manifest_hash": "sha256:56312f67d163454406fdb90cb0ba2b15a8e3ab0af90bd30f7745dd78f47dba6c",
       "enabled": true,
       "priority": 5,
       "registered_commands": {
@@ -27,7 +27,59 @@
           "speckit-clarify"
         ]
       },
-      "installed_at": "2026-12-03T14:41:21.227843+00:00"
+      "installed_at": "2026-12-23T16:53:36.774924+00:00"
+    },
+    "riff-design": {
+      "version": "0.4.0",
+      "source": "local",
+      "manifest_hash": "sha256:d230f93050b734268dda3ca8a6c39be7efb88b4f676cda0ef775f9ab013ee231",
+      "enabled": true,
+      "priority": 6,
+      "registered_commands": {
+        "claude": [
+          "speckit.plan"
+        ],
+        "cursor-agent": [
+          "speckit.plan"
+        ]
+      },
+      "registered_skills": {
+        "claude": [
+          "speckit-plan"
+        ],
+        "cursor-agent": [
+          "speckit-plan"
+        ]
+      },
+      "installed_at": "2026-12-23T16:53:37.346880+00:00"
+    },
+    "riff-delivery": {
+      "version": "0.1.0",
+      "source": "local",
+      "manifest_hash": "sha256:61cd3a99634f761142d201080d975290f135cc99bed498e3f777864f7d9a7055",
+      "enabled": true,
+      "priority": 7,
+      "registered_commands": {
+        "claude": [
+          "speckit.tasks",
+          "speckit.analyze"
+        ],
+        "cursor-agent": [
+          "speckit.tasks",
+          "speckit.analyze"
+        ]
+      },
+      "registered_skills": {
+        "claude": [
+          "speckit-tasks",
+          "speckit-analyze"
+        ],
+        "cursor-agent": [
+          "speckit-tasks",
+          "speckit-analyze"
+        ]
+      },
+      "installed_at": "2026-12-23T16:53:37.873089+00:00"
     }
   }
 }
