@@ -221,13 +221,18 @@ def initial_prompt(stage, feature, description, feedback_text):
     return "/speckit-%s (feature %s)%s" % (stage, feature.id, extra)
 
 
-def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text):
-    """The `claude` command for one governed session. No MCP server is loaded (`--strict-mcp-config` with no `--mcp-config`), and
-    `mcp__*` is denied for any server that flag still loads."""
+def guard_args(exe, settings_path, root, stage, feature, policy):
+    """`claude` and the flags that confine it, shared by governed sessions and tests/live_guard.py. No MCP server is loaded
+    (`--strict-mcp-config` with no `--mcp-config`), and `mcp__*` is denied for any server that flag still loads."""
     denied = disallowed_tools(root, stage, feature, policy) + ["mcp__*"]
-    return [exe, "--settings", settings_path, "--strict-mcp-config", "--disallowedTools=" + ",".join(denied), "--session-id", sid,
-            "--name", "riff-%s-%s" % (stage, feature.id), "--append-system-prompt", system_prompt(stage, feature, sid, run_id),
-            initial_prompt(stage, feature, description, feedback_text)]
+    return [exe, "--settings", settings_path, "--strict-mcp-config", "--disallowedTools=" + ",".join(denied)]
+
+
+def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text):
+    """The complete command for one governed session."""
+    return guard_args(exe, settings_path, root, stage, feature, policy) + [
+        "--session-id", sid, "--name", "riff-%s-%s" % (stage, feature.id), "--append-system-prompt", system_prompt(stage, feature, sid, run_id),
+        initial_prompt(stage, feature, description, feedback_text)]
 
 
 def launch(root, stage, feature, run_id, description="", feedback_text="", timeout=None, claude="claude"):

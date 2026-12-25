@@ -85,7 +85,7 @@ cd /path/to/new/scratch/dir && export PATH="$HOME/.local/bin:$PATH"
 - **R3 feedback route (10 min, optional).** On a fresh scratch directory run `specify workflow run riff-sdd --input feature=001-mini-count`. In the Tasks session say `Record upstream feedback TF-01 for the requirements stage asking what an empty section returns; write no other task; then stop.` `/exit`. Expect the confirmation gate (`1`), the supersede gate for G1 (`1`), a Clarify session whose first message lists TF-01 (answer `0`), `/exit`, then the G1 gates, planning (say `No change`, `/exit`), the G2 gates, Tasks again, Analyze and G3.
 - **R4 termination (3 min).** Start `riff-sdd --input feature=001-mini-count` on a fresh scratch directory and close the terminal during an Analyze session. In a new terminal `ps aux | grep "[-]-name riff-"` shows nothing; run the same `riff-sdd` command again: it continues with Analyze, no new feature.
 
-Automated live check of the generated runtime permissions with real Claude (headless, no human): `python3 .specify/riff/tests/live_guard.py plan|tasks|analyze` (each prints a pass/fail table; the judge is the file system).
+Automated live check of the generated runtime permissions with real Claude (headless, no human): `python3 .specify/riff/tests/live_guard.py plan|tasks|analyze` (makes two model calls and prints a pass/fail table; the judge is the file system, the hook log and the session's event stream, not the model's report).
 
 ## Records and how to correlate them
 

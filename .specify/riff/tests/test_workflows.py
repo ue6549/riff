@@ -3,6 +3,7 @@ Gate answers come from a script: this verifies mechanics, not human judgement (s
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import signal
 import time
@@ -102,8 +103,13 @@ class WF(unittest.TestCase):
         self.assertEqual(self.r.sessions(), [])
 
     def test_missing_claude_fails_closed_before_any_work(self):
-        env = self.r.env({"PATH": "/usr/bin:/bin:" + os.path.expanduser("~/.local/bin")})
-        out, code = pty_run([SPECIFY, "workflow"] + NEW, self.r.root, env, [], 60)
+        # `specify` is linked alone into an empty folder: the folder it is installed in usually holds a real `claude` too.
+        bindir = self.r.path(".stub/specify-only")
+        os.makedirs(bindir)
+        os.symlink(SPECIFY, os.path.join(bindir, "specify"))
+        path = os.pathsep.join((bindir, "/usr/bin", "/bin"))
+        self.assertIsNone(shutil.which("claude", path=path), "a `claude` is reachable on the test PATH; not starting the workflow")
+        out, code = pty_run([SPECIFY, "workflow"] + NEW, self.r.root, self.r.env({"PATH": path}), [], 60)
         self.assertNotEqual(code, 0)
         self.assertIn("`claude` is not on PATH", out)
         self.never_started("init")

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Test the tests: break one important safeguard at a time in a COPY of the tooling and confirm that the test meant to protect it fails.
+First every selected test must pass on an unbroken copy, so that a test that fails anyway is never counted as catching a breakage.
 
     python3 .specify/riff/tests/mutation_check.py          # all mutations, 4 at a time
     python3 .specify/riff/tests/mutation_check.py -k stale
 
-Your working tree is never modified. A mutation that is not caught means a safeguard has no effective test: the script exits 1."""
+Your working tree is never modified. A test that fails unbroken, or a mutation that is not caught, makes the script exit 1."""
 import argparse
 import os
 import shutil
@@ -18,6 +19,12 @@ SPECIFY_DIR = os.path.dirname(os.path.dirname(HERE))
 
 # (name, file under riffsdd/, original text, mutated text, tests expected to fail)
 MUTATIONS = [
+    ("writes outside the repository are allowed", "policy.py", "return False, \"%s is outside the repository;", "return True, \"%s is outside the repository;",
+     ["test_policy_hook.Policy.test_every_write_outside_the_repository_is_refused"]),
+    ("MCP tools are not denied", "launch.py", " + [\"mcp__*\"]", "",
+     ["test_policy_hook.Policy.test_session_command_loads_no_mcp_server"]),
+    ("MCP servers from the user's configuration are loaded", "launch.py", "\"--strict-mcp-config\", ", "",
+     ["test_policy_hook.Policy.test_session_command_loads_no_mcp_server"]),
     ("scope check disabled after a session", "stages.py", "bad = [(p, k) for p, k in scope.changes(ev[\"before\"], ev[\"after\"]) if not sp.write_allowed(p)]", "bad = []",
      ["test_pipeline.G3Workflow.test_writes_outside_the_stage_scope_are_caught_after_the_session"]),
     ("write hook allows everything", "hook.py", "    key = WRITE_TOOLS.get(tool)\n    if key is None:\n        return None", "    return None\n    key = WRITE_TOOLS.get(tool)\n    if key is None:\n        return None",
@@ -67,21 +74,38 @@ MUTATIONS = [
 ]
 
 
+def copy_tooling(tmp):
+    project = os.path.join(tmp, "p")
+    shutil.copytree(SPECIFY_DIR, os.path.join(project, ".specify"), ignore=shutil.ignore_patterns("runs", "__pycache__", "feature.json"))
+    return project
+
+
+def passes(project, test):
+    proc = subprocess.run([sys.executable, "-W", "ignore", "-m", "unittest", test], cwd=os.path.join(project, ".specify", "riff", "tests"), capture_output=True, text=True, timeout=600)
+    return proc.returncode == 0
+
+
+def failing_unbroken(tests, pool):
+    """The tests that do not pass on an untouched copy."""
+    tmp = tempfile.mkdtemp(prefix="riff-mutation-")
+    try:
+        project = copy_tooling(tmp)
+        return [t for t, ok in zip(tests, pool.map(lambda t: passes(project, t), tests)) if not ok]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def run(mutation):
     name, rel, old, new, tests = mutation
     tmp = tempfile.mkdtemp(prefix="riff-mutation-")
     try:
-        project = os.path.join(tmp, "p")
-        shutil.copytree(SPECIFY_DIR, os.path.join(project, ".specify"), ignore=shutil.ignore_patterns("runs", "__pycache__", "feature.json"))
+        project = copy_tooling(tmp)
         path = os.path.join(project, ".specify", "riff", "riffsdd", rel)
         text = open(path).read()
         if old not in text:
             return name, "BROKEN MUTATION (text not found)", False
         open(path, "w").write(text.replace(old, new, 1))
-        results = []
-        for test in tests:
-            proc = subprocess.run([sys.executable, "-W", "ignore", "-m", "unittest", test], cwd=os.path.join(project, ".specify", "riff", "tests"), capture_output=True, text=True, timeout=600)
-            results.append(proc.returncode != 0)
+        results = [not passes(project, test) for test in tests]
         return name, "CAUGHT by %d of %d test selector(s)" % (sum(results), len(results)), all(results)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -95,6 +119,12 @@ def main():
     selected = [m for m in MUTATIONS if args.match in m[0]]
     missed = 0
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        tests = sorted({t for m in selected for t in m[4]})
+        broken = failing_unbroken(tests, pool)
+        if broken:
+            print("These tests fail on unbroken code, so they prove nothing:\n  %s" % "\n  ".join(broken))
+            return 1
+        print("%d test selector(s) pass unbroken\n" % len(tests))
         for name, verdict, ok in pool.map(run, selected):
             print("%-62s -> %s" % (name, verdict if ok else "NOT CAUGHT: " + verdict), flush=True)
             missed += 0 if ok else 1
