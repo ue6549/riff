@@ -1,7 +1,7 @@
 # riff-design (Spec Kit preset)
 
 Project-local preset. Source of truth for the Riff change to `speckit.plan` (M2, design and verification planning).
-`strategy: wrap`: the upstream 1.4.5 plan procedure is embedded unchanged at `{CORE_TEMPLATE}`; Riff rules wrap it.
+`strategy: wrap`: the upstream 1.5.1 plan procedure is embedded unchanged at `{CORE_TEMPLATE}`; Riff rules wrap it.
 It is separate from `riff-requirements` (which wraps `specify` and `clarify`); the two touch different commands and do not compose with each other.
 Gate-state rules live in `docs/adlc/ADLC.md` ("Gate state and approval records"); the plan and test-plan templates live in
 `.specify/templates/overrides/{plan,test-plan}-template.md`. The preflight is an agent instruction, not a script.

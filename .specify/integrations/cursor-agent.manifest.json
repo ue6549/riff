@@ -1,15 +1,15 @@
 {
   "integration": "cursor-agent",
-  "version": "1.4.5",
-  "installed_at": "2026-12-23T16:53:39.760962+00:00",
+  "version": "1.5.1",
+  "installed_at": "2026-12-25T12:38:01.560030+00:00",
   "files": {
     ".cursor/skills/speckit-analyze/SKILL.md": "04f7efea0714740f9f3d88547a7ee849b5c00f2f620416abc865b269a780646b",
     ".cursor/skills/speckit-clarify/SKILL.md": "6bc0e8d7ced34ba4d7cca49c66d068377cc0f94d8708154fb0594c25fd8c3270",
-    ".cursor/skills/speckit-constitution/SKILL.md": "d1bbc8bd027cf1afdc15edeceb29b20e40cc85e903b54344f1497ec9215f7f6b",
-    ".cursor/skills/speckit-implement/SKILL.md": "f1b04f3099380873f83e12d2ee31cb1c625b78b3f87030b060d6c69efee37f96",
-    ".cursor/skills/speckit-converge/SKILL.md": "19b4127b2df940d609dd0099400a268f3fb182e8b329f7c4aea9f0d16d32bf7b",
-    ".cursor/skills/speckit-plan/SKILL.md": "55d1f1e29a13f7bd4fe7fdc28f89aa8aae99c64acb25e680b83c61171108715f",
-    ".cursor/skills/speckit-checklist/SKILL.md": "4f1a1ccea719c61ad712a74ff28c05d63083be75d3975fe2c2a399bc0e5a3cf6",
+    ".cursor/skills/speckit-constitution/SKILL.md": "d3b1b5fe83b84fb63212d2750c006361e2566ce42493b2e3b6a8b670abdf7c3e",
+    ".cursor/skills/speckit-implement/SKILL.md": "a65dd8ca4ce94813fa94ff581e4e84c5478cc4186ef6d0e06803e6144fc3386e",
+    ".cursor/skills/speckit-converge/SKILL.md": "756918e0c908e340bfaa9862ac35d5945cb6bb42ef8104815a3dc65df7a8b468",
+    ".cursor/skills/speckit-plan/SKILL.md": "3422f9f833af9619f16da0da7ec158c39d53056c0d59c972947808a57c10d9be",
+    ".cursor/skills/speckit-checklist/SKILL.md": "f174d3bf8ce30ec5d05163f34e11397269deb68110c4b8272e22a97bb8c00d2b",
     ".cursor/skills/speckit-specify/SKILL.md": "e3640e6a9a83c6298796f589725f4d4d34bf5b328a50e0a9adb0be3472c51a40",
     ".cursor/skills/speckit-tasks/SKILL.md": "eb1a3dab209673b7f7ad7f94faa3c99db706c1185d109a34bef1ce145b16eb45"
   }

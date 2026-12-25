@@ -10,7 +10,7 @@ preset:
   license: "UNLICENSED"
 
 requires:
-  speckit_version: ">=1.4.5"
+  speckit_version: ">=1.5.1"
 
 provides:
   templates:

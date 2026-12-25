@@ -5,7 +5,7 @@ workflow:
   version: "0.3.0"
   description: "Verify G1 approval, planning session (only when the plan is not current), deterministic outcome, then the shared checkpoint and approval workflow. A blocked or draft plan is an outcome, not a failure."
 requires:
-  speckit_version: ">=1.4.5"
+  speckit_version: ">=1.5.1"
 inputs:
   feature:
     type: string

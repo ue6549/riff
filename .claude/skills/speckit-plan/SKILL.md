@@ -47,7 +47,7 @@ existing planning file from a template.** Use targeted edits that change only th
   relevant KB entries, `docs/engineering/constraints.md`, the standards the loading matrix selects (`docs/engineering/conventions.md` section 5) and the
   task's `docs/BACKLOG.md` entry (read-only). List the applicable `CS-*` IDs; they are PROPOSED, never call them approved. Load only what the task needs.
 - Then read implementation source and tests where a design decision depends on them. Validate stale or uncertain KB claims against source:
-  `git diff --stat 7d2acbe -- <files>` before trusting a KB span (if that revision is not in the repository, say so and keep KB claims `DOC`).
+  `git diff --stat 926d3d0 -- <files>` before trusting a KB span (if that revision is not in the repository, say so and keep KB claims `DOC`).
   Record `git rev-parse --short HEAD` and what you did not read.
 - Label every non-trivial claim with the labels of `docs/adlc/requirements-readiness.md` section 3 (`SRC` only for executable code, with `file:lines @ sha`;
   `DOC`, `TEST`, `PROVIDER`, `APPROVED`, `EXT-DOC`, `REC`, `ASSUMED`, `OPEN`). Keep **observed facts**, **assumptions**, **recommendations (`REC`)** and

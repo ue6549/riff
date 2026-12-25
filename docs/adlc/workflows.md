@@ -2,7 +2,7 @@
 
 **Status: PROPOSED, pending maintainer review.** Design and limits: [`ADLC.md`](ADLC.md#gate-state-and-approval-records). Evidence, findings and enterprise notes: [`adoption-notes.md`](adoption-notes.md) (sections C5 to C7). Pending and deferred work: the Spec Kit Adoption and ADLC section of [`docs/BACKLOG.md`](../BACKLOG.md#spec-kit-adoption-and-adlc).
 
-Run every command from the **repository root**, in a **real terminal**, on a **feature branch** (never `main`). Needs `claude` on `PATH` and Spec Kit 1.4.5 (`specify`, usually in `~/.local/bin`).
+Run every command from the **repository root**, in a **real terminal**, on a **feature branch** (never `main`). Needs `claude` on `PATH` and Spec Kit 1.5.1 (`specify`, usually in `~/.local/bin`).
 The workflows open interactive Claude Code sessions. You talk to the agent normally. When it says it is finished, type `/exit`. (Automatic exit is deferred: see adoption notes.)
 
 **Normal use: one command.** The composed workflow takes a request through Specify, Clarify, G1, Plan, G2, Tasks, Analyze and G3, sends feedback back to the earliest stage that owns it, and asks you at each gate. You do not retype the feature id or a workflow command between stages.
@@ -114,12 +114,13 @@ A Jira issue created during pre-work could supply its key as the short name or a
 
 ## Setting up a new machine
 
-**Tested configuration (the only one tested):** macOS 27.2, zsh, Python 3.13.3 (standard library only; no `pip` packages), git 2.39.5, bash 3.2, Spec Kit CLI **1.4.5** (`specify`, installed as a `uv` tool into `~/.local/bin`), Claude Code **2.1.323** (model Sonnet 5.5, Claude Enterprise, managed settings). Not tested: Linux, Windows, other Python, Spec Kit or Claude Code versions, other models, Cursor interactive runs.
+**Tested configuration (2026-12-25):** macOS 15.5, zsh, Python 3.10.6 (standard library only; no `pip` packages), git 2.39.5, bash 3.2, Spec Kit CLI **1.5.1** (`specify`, installed as a `uv` tool into `~/.local/bin`), Claude Code **2.1.358**. Run there: the full test suite, the mutation check and `live_guard.py plan` (headless). Interactive workflow sessions were last run on macOS 27.2, Python 3.13.3, Spec Kit 1.4.5, Claude Code 2.1.323 (model Sonnet 5.5, Claude Enterprise, managed settings) and have not been repeated since. Not tested: Linux, Windows, other Python, Spec Kit or Claude Code versions, other models, Cursor interactive runs.
 
 ```
 git clone git@github.com:ue6549/riff.git && cd riff && git checkout chore/speckit-adoption   # or: git fetch && git checkout/pull on an existing clone
 export PATH="$HOME/.local/bin:$PATH"
-specify version                     # must say 1.4.5; do not upgrade as part of this work
+specify version                     # must say 1.5.1; do not upgrade as part of feature work. If it does not:
+#   uv tool install --force specify-cli --from git+https://github.com/github/spec-kit.git@v1.5.1
 specify preset list                 # riff-requirements 0.4.0, riff-design 0.4.0, riff-delivery 0.1.0
 specify workflow list               # riff-g1, riff-g2, riff-g3, riff-sdd, riff-approval
 python3 .specify/riff/tests/run_all.py --quick    # about 2 minutes, deterministic checks only

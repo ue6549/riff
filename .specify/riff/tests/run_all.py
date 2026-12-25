@@ -6,7 +6,7 @@
     python3 .specify/riff/tests/run_all.py --quick    # deterministic checks only (no workflow engine; about 90 seconds)
     python3 .specify/riff/tests/run_all.py -k Composed   # only work units whose id contains the text
 
-Needs `specify` (Spec Kit 1.4.5) on PATH or in ~/.local/bin, git, python3 and bash. It never calls the real `claude`: agent sessions are simulated by tests/stub_claude.py.
+Needs `specify` (Spec Kit 1.5.1) on PATH or in ~/.local/bin, git, python3 and bash. It never calls the real `claude`: agent sessions are simulated by tests/stub_claude.py.
 Each test class runs in its own process in a disposable repository; nothing touches your working tree. Exit code 0 only if every test passed."""
 import argparse
 import os

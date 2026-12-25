@@ -5,7 +5,7 @@ workflow:
   version: "0.2.0"
   description: "Shared by riff-g1, riff-g2 and riff-g3. Entry checks, human authorization of a checkpoint commit, native approval gate, approval tag. Not run on its own."
 requires:
-  speckit_version: ">=1.4.5"
+  speckit_version: ">=1.5.1"
 inputs:
   feature:
     type: string

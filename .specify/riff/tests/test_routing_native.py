@@ -1,4 +1,4 @@
-"""The routing capabilities of installed Spec Kit 1.4.5 that riff-sdd relies on, measured with tiny shell-only workflows (no agent, a few seconds).
+"""The routing capabilities of installed Spec Kit 1.5.1 that riff-sdd relies on, measured with tiny shell-only workflows (no agent, a few seconds).
 If a Spec Kit upgrade changes one of these, this fails before the composed workflow misbehaves:
 - do-while repeats while a condition on a step output inside the loop holds, and max_iterations ends it silently;
 - switch routes to a nested workflow by an output; a nested workflow's outputs are readable by later steps;

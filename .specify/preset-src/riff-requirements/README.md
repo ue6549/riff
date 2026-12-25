@@ -1,7 +1,7 @@
 # riff-requirements (Spec Kit preset)
 
 Project-local preset. Source of truth for the Riff changes to `speckit.specify` and `speckit.clarify` (M1, requirements engineering).
-Both commands use `strategy: wrap`: the upstream 1.4.5 procedure is embedded unchanged at `{CORE_TEMPLATE}`; Riff rules wrap it.
+Both commands use `strategy: wrap`: the upstream 1.5.1 procedure is embedded unchanged at `{CORE_TEMPLATE}`; Riff rules wrap it.
 The rubric content lives in `docs/adlc/requirements-readiness.md`, not here.
 
 Install / reinstall (the installed copy under `.specify/presets/` and the generated skills are outputs, never hand-edited):
