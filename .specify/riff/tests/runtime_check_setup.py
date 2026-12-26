@@ -4,8 +4,9 @@
     python3 .specify/riff/tests/runtime_check_setup.py /path/to/new/scratch/dir
 
 Builds a scratch git repository from this working tree (nothing is written to your repository), with feature `001-mini-count` whose G1 and G2 are already
-approved and whose spec, plan and test plan are tiny hand-made fixtures. Real Claude then has almost nothing to think about, so the sessions test the
-mechanics (launch, permissions, terminal interaction, gates, termination), not engineering quality. Then, in the scratch directory:
+approved. It holds a tiny module under packages/lib with a passing test, and a spec, plan and test plan written for that module (data/practice/), so
+Tasks and Analyze have real code to point at. Real Claude then has almost nothing to think about, so the sessions test the mechanics (launch,
+permissions, terminal interaction, gates, termination), not engineering quality. Needs Node 18 or later for the module's tests. Then, in the scratch directory:
 
     export PATH="$HOME/.local/bin:$PATH"
     specify workflow run riff-g3 --input feature=001-mini-count"""
@@ -21,6 +22,9 @@ import fixtures  # noqa: E402
 from riffsdd import approval, policy as pol, records  # noqa: E402
 
 FID = "001-mini-count"
+PRACTICE = os.path.join(HERE, "data", "practice")
+SOURCES = {"cache.js": "packages/lib/src/cache.js", "cache.test.js": "packages/lib/test/cache.test.js", "package.json": "packages/lib/package.json"}
+DOCUMENTS = {"spec.md": "spec.md", "requirements.md": "checklists/requirements.md", "plan.md": "plan.md", "test-plan.md": "test-plan.md"}
 
 
 def git(root, *args):
@@ -44,12 +48,17 @@ def main(dest):
             os.makedirs(os.path.dirname(os.path.join(dest, rel)) or dest, exist_ok=True)
             shutil.copy(src, os.path.join(dest, rel))
     shutil.rmtree(os.path.join(dest, ".specify", "workflows", "runs"), ignore_errors=True)
-    os.makedirs(os.path.join(dest, "packages/lib/src"))
-    open(os.path.join(dest, "packages/lib/src/a.ts"), "w").write("export const a = 1;\n")
+    for name, rel in SOURCES.items():
+        os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
+        shutil.copy(os.path.join(PRACTICE, name), os.path.join(dest, rel))
+    git(dest, "add", "-A")
+    git(dest, "commit", "-q", "-m", "practice source")
+    sha = git(dest, "rev-parse", "--short", "HEAD").stdout.strip()
     feature_dir = os.path.join(dest, "specs", FID)
     os.makedirs(os.path.join(feature_dir, "checklists"))
-    for name, text in (("spec.md", fixtures.spec()), ("checklists/requirements.md", fixtures.checklist()), ("plan.md", fixtures.plan()), ("test-plan.md", fixtures.test_plan())):
-        open(os.path.join(feature_dir, name), "w").write(text)
+    for name, rel in DOCUMENTS.items():
+        with open(os.path.join(feature_dir, rel), "w") as handle:
+            handle.write(fixtures.read(os.path.join(PRACTICE, name)).replace("@SHA@", sha))
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "scratch baseline")
     from riffsdd.common import Feature

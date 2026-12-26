@@ -73,7 +73,7 @@ Every failure prints `RIFF CHECK FAILED: <title>`, the reason, the affected file
 
 ## Focused runtime checks (real Claude, a few minutes)
 
-Automated tests simulate the agent. These short checks use real Claude for what a simulation cannot show: interactive launch, permissions, the terminal, gates and termination. They use a tiny prepared feature, so Claude has almost nothing to think about. They do **not** test engineering quality.
+Automated tests simulate the agent. These short checks use real Claude for what a simulation cannot show: interactive launch, permissions, the terminal, gates and termination. They use a tiny prepared feature (a small JavaScript module under `packages/lib` with its tests; needs Node 18 or later), so Claude has almost nothing to think about. They do **not** test engineering quality.
 
 Prepare once (nothing touches your repository):
 ```
@@ -131,6 +131,6 @@ python3 .specify/riff/tests/run_all.py --quick    # about 2 minutes, determinist
 - **Git identity:** approvals are local tags named after `git config user.name`; the tests use disposable repositories and need `git config` available.
 - **Full automated suite** (never calls real Claude; about 12 minutes with 7 workers): `python3 .specify/riff/tests/run_all.py --workers 7`. Mutation check: `python3 .specify/riff/tests/mutation_check.py`. Real-Claude headless guard (spends tokens): `python3 .specify/riff/tests/live_guard.py plan|tasks|analyze`.
 - **Interactive pipeline** (real terminal required): `specify workflow run riff-sdd --input new_feature_name=<name> --input description="<text>"`; continue with `--input feature=<id>`.
-- **Runtime-check scratch repository:** `python3 .specify/riff/tests/runtime_check_setup.py <new dir>`. The fixture has no product source (see adoption notes C8).
+- **Runtime-check scratch repository:** `python3 .specify/riff/tests/runtime_check_setup.py <new dir>`. It holds a small practice module under `packages/lib`, not Riff source.
 - **Platform limits:** macOS and Claude Code only; the sandbox profile and path handling are untested elsewhere. Approval tags are local and not pushed (`git push` of `riff/*` tags is deliberately not done).
 - **Lives only outside the repository:** the raw A-005 fixture transcripts and session evidence, older review packets, scratch repositories. See adoption notes C8.

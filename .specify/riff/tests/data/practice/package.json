@@ -1,0 +1,7 @@
+{
+  "name": "practice-lib",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/cache.test.js"
+  }
+}
