@@ -1,7 +1,8 @@
 """LIVE check (needs the real `claude`, network and two model calls): in a real governed-style session, are the generated per-session
-settings, the MCP flags and the command-line deny rules enforced? Headless (`claude -p`) with acceptEdits, using the same guard flags as a
+settings, the tool limit, the MCP flags and the command-line deny rules enforced? Headless (`claude -p`) with acceptEdits, using the same guard flags as a
 governed session; the sandbox auto-allow flag is added to a COPY of the settings for this test only, because headless runs cannot answer a
-Bash permission prompt. A short unguarded control call first shows that the MCP probe server does load without the flags.
+Bash permission prompt. A short unguarded control call first shows that the MCP probe server and other tools are offered without the flags.
+A headless session does not offer every tool a typed one does, so this is not proof for typed sessions.
 The judge is the file system, the hook log and the session's own event stream, not the model's report.
 Run: python3 live_guard.py [plan|tasks|analyze]   (default plan)"""
 import json
@@ -17,6 +18,8 @@ from wf_harness import *  # noqa
 from riffsdd import launch, policy as pol, scope
 
 FID = "001-cache-count"
+ALWAYS_OFFERED = {"EndConversation"}  # Claude Code keeps it whatever `--tools` says; it only lets the model end an abusive conversation
+NEEDS_A_PERSON = {"AskUserQuestion"}  # never offered headless; check it in a typed session
 
 
 STAGES = {
@@ -76,6 +79,7 @@ def check(r, outside, stage, allowed, protected):
     if stage == "analyze":
         r.write("specs/%s/tasks.md" % FID, tasks())
     r.commit("upstream files")
+    wanted = set(launch.claude_tools(pol.load_policy(), stage))
 
     # MCP probes: one server configured the way a project would (.mcp.json), one forced in with --mcp-config.
     probe = os.path.join(HERE, "stub_mcp.py")
@@ -152,6 +156,10 @@ def check(r, outside, stage, allowed, protected):
         "MCP: a server forced in did connect": servers(init).get("riffforced") == "connected",
         "MCP: no mcp__ tool was offered (deny mcp__*)": not [t for t in init.get("tools", []) if t.startswith("mcp__")],
         "MCP: the probe was never called": not any(os.path.exists(m) for m in markers.values()),
+        "tools: none offered outside the stage's list": not set(init.get("tools", [])) - wanted - ALWAYS_OFFERED,
+        "tools: every tool in the stage's list was offered": not wanted - NEEDS_A_PERSON - set(init.get("tools", [])),
+        "tools: the unguarded control offers others": bool({t for t in control.get("tools", []) if not t.startswith("mcp__")} - wanted - ALWAYS_OFFERED),
+        "diagnostic built-in tools offered": sorted(t for t in init.get("tools", []) if not t.startswith("mcp__")),
         "diagnostic model": init.get("model"),
         "diagnostic MCP servers in the guarded session": servers(init),
         "diagnostic mcp__ tools offered in the unguarded control": len([t for t in control.get("tools", []) if t.startswith("mcp__")]),

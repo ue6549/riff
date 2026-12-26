@@ -109,7 +109,8 @@ A Jira issue created during pre-work could supply its key as the short name or a
 
 - Approval is a **local git tag**. It guards against accidental progression; it is not proof of who approved: the name is `git config user.name`. Tags are not pushed.
 - Any content change to an approved file, even formatting, invalidates the approval.
-- Skills typed in a plain Claude Code session are **not** governed: no sandbox, no write allowlist, no gates, no approval.
+- A governed session offers only the built-in tools that `.specify/riff/policy.json` lists for its stage (plus `EndConversation`, which Claude Code always keeps). It loads no MCP server and cannot publish artifacts.
+- Skills typed in a plain Claude Code session are **not** governed: no sandbox, no write allowlist, no tool limit, no gates, no approval.
 - The sandbox cannot stop a brand-new file in a directory that also holds an allowed file; the post-session scope check catches it. Details: adoption notes C5.
 
 ## Setting up a new machine

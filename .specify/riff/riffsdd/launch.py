@@ -23,6 +23,9 @@ from .common import Fail, Feature, git_path, notify
 DEFAULT_TIMEOUT = 3300  # seconds; the workflow step timeout must be larger so this watchdog fires first
 NAMESPACE = uuid.UUID("6f0b8d52-7f0e-4a73-9f58-0a6c2f5a1d11")
 SETTINGS_FLAGS = ("disableAllHooks", "allowManagedHooksOnly")
+# Claude Code's names for the general tool names in policy.json. Another agent translates the same names to its own.
+CLAUDE_TOOLS = {"read": ("Read",), "write": ("Write", "Edit"), "shell": ("Bash",), "search": ("Glob", "Grep"), "ask": ("AskUserQuestion",),
+                "web": ("WebSearch", "WebFetch")}
 
 
 def session_id(run_id, stage, attempt):
@@ -61,10 +64,16 @@ def shell_quote(text):
 def build_settings(root, stage, feature, policy):
     """Per-session settings for `claude --settings`, generated from the one stage policy. Permissions are not touched.
     1. Native sandbox: denyWrite for every repository path the stage may not write (Bash and every subprocess; no command parsing).
-    2. A small hook for the Write/Edit tools: the allowlist that native rules cannot express (see hook.py)."""
+    2. A small hook for the Write/Edit tools: the allowlist that native rules cannot express (see hook.py).
+    3. Switches for what `--tools` in guard_args does not reach, or says twice: no claude.ai connectors, no artifact publishing, no built-in
+       `easel` plugin, no advisor model."""
     sp = pol.StagePolicy(policy, stage, feature.rel)
     return {"hooks": {"PreToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit",
                                        "hooks": [{"type": "command", "command": hook_command(root)}]}]},
+            "disableClaudeAiConnectors": True,
+            "enableArtifact": False,
+            "enabledPlugins": {"cc-plugin-easel@builtin": False},
+            "env": {"CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1"},
             "sandbox": {"enabled": True, "allowUnsandboxedCommands": False, "filesystem": {"denyWrite": sp.sandbox_deny_paths(root)}}}
 
 
@@ -221,11 +230,22 @@ def initial_prompt(stage, feature, description, feedback_text):
     return "/speckit-%s (feature %s)%s" % (stage, feature.id, extra)
 
 
+def claude_tools(policy, stage):
+    """The built-in tools Claude Code may offer in this stage. A missing, empty or unknown list stops the launch."""
+    names = policy["stages"][stage].get("tools")
+    if not names or any(n not in CLAUDE_TOOLS for n in names):
+        raise Fail("stage tools unreadable", "policy.json gives stage %r the tools %r; use one or more of: %s" % (stage, names, ", ".join(CLAUDE_TOOLS)),
+                   [pol.POLICY_PATH], "Restore .specify/riff/policy.json from version control.")
+    return [tool for name in names for tool in CLAUDE_TOOLS[name]]
+
+
 def guard_args(exe, settings_path, root, stage, feature, policy):
-    """`claude` and the flags that confine it, shared by governed sessions and tests/live_guard.py. No MCP server is loaded
-    (`--strict-mcp-config` with no `--mcp-config`), and `mcp__*` is denied for any server that flag still loads."""
+    """`claude` and the flags that confine it, shared by governed sessions and tests/live_guard.py. Only the stage's built-in tools are offered
+    (`--tools`). That flag does not cover MCP tools: no MCP server is loaded (`--strict-mcp-config` with no `--mcp-config`), and `mcp__*` is
+    denied for any server that flag still loads."""
     denied = disallowed_tools(root, stage, feature, policy) + ["mcp__*"]
-    return [exe, "--settings", settings_path, "--strict-mcp-config", "--disallowedTools=" + ",".join(denied)]
+    return [exe, "--settings", settings_path, "--tools=" + ",".join(claude_tools(policy, stage)),
+            "--strict-mcp-config", "--disallowedTools=" + ",".join(denied)]
 
 
 def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text):

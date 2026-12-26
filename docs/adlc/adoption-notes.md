@@ -234,8 +234,8 @@ Feature delivery records gaps (requirements feedback, failed checks, human inter
 
 ### 5. Portable policy and runtime-specific enforcement
 *(Stage and gate tables here stop at G2; C7 adds the `tasks` and `analyze` stages and gate `g3`.)*
-- `.specify/riff/policy.json` says, in tool-neutral terms, what each stage may write and what each gate covers. It names no Claude feature.
-- The launcher turns it into Claude settings at launch: sandbox deny list, command-line deny rules, hook configuration. Another runtime (Cursor, a container) would need its own translation of the same file. Cursor is not done.
+- `.specify/riff/policy.json` says, in tool-neutral terms, which tools each stage is offered (`read`, `write`, `shell`, `search`, `ask`, `web`), what it may write and what each gate covers. It names no Claude feature.
+- The launcher turns it into Claude settings at launch: the tool list (`--tools`), sandbox deny list, command-line deny rules, hook configuration. Another runtime (Cursor, a container) would need its own translation of the same file. Cursor is not done.
 - The post-session scope check reads the same file and compares file hashes before and after the session.
 
 | Stage | May write | Everything else |

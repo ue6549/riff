@@ -2,6 +2,7 @@
   "version": 1,
   "stages": {
     "specify": {
+      "tools": ["read", "write", "shell", "search", "ask"],
       "write": [
         "{feature}/spec.md",
         "{feature}/checklists/**"
@@ -9,6 +10,7 @@
       "approval_gate": "g1"
     },
     "clarify": {
+      "tools": ["read", "write", "shell", "search", "ask"],
       "write": [
         "{feature}/spec.md",
         "{feature}/checklists/**"
@@ -16,6 +18,7 @@
       "approval_gate": "g1"
     },
     "plan": {
+      "tools": ["read", "write", "shell", "search", "ask", "web"],
       "write": [
         "{feature}/plan.md",
         "{feature}/test-plan.md",
@@ -26,12 +29,14 @@
       "approval_gate": "g2"
     },
     "tasks": {
+      "tools": ["read", "write", "shell", "search", "ask"],
       "write": [
         "{feature}/tasks.md"
       ],
       "approval_gate": "g3"
     },
     "analyze": {
+      "tools": ["read", "write", "shell", "search", "ask"],
       "write": [
         "{feature}/analysis.md"
       ],

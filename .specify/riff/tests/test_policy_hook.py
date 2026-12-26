@@ -5,6 +5,7 @@ import unittest
 
 from fixtures import *  # noqa
 from riffsdd import hook, launch, policy as pol, scope
+from riffsdd.common import Fail
 
 FID = "001-cache-count"
 
@@ -69,6 +70,39 @@ class Policy(unittest.TestCase):
         self.assertIn("mcp__*", denied[0].split("=", 1)[1].split(","))
         self.assertTrue(args[-1].startswith("/speckit-plan"), "the prompt stays the last argument")
 
+    def session_command(self, stage):
+        return launch.session_args("claude", "s.json", self.r.root, stage, self.r.feature(), self.p, "sid", "run", "a change", "")
+
+    def test_the_command_offers_exactly_the_allowed_tools_for_each_stage(self):
+        base = ["Read", "Write", "Edit", "Bash", "Glob", "Grep", "AskUserQuestion"]
+        expected = {"specify": base, "clarify": base, "plan": base + ["WebSearch", "WebFetch"], "tasks": base, "analyze": base}
+        self.assertEqual(set(expected), set(self.p["stages"]))
+        for stage, tools in expected.items():
+            args = self.session_command(stage)
+            self.assertEqual([a for a in args if a.startswith("--tools")], ["--tools=" + ",".join(tools)], stage)
+            self.assertTrue(args[[a.startswith("--tools=") for a in args].index(True) + 1].startswith("--"), "a flag, not the prompt, follows --tools")
+
+    def test_the_policy_names_tools_generically_and_unknown_or_missing_lists_fail(self):
+        for stage, cfg in self.p["stages"].items():
+            self.assertLessEqual(set(cfg["tools"]), {"read", "write", "shell", "search", "ask", "web"}, stage)
+        for tools in (["read", "telepathy"], [], None):
+            bad = json.loads(json.dumps(self.p))
+            bad["stages"]["tasks"]["tools"] = tools
+            with self.assertRaises(Fail, msg=repr(tools)):
+                launch.claude_tools(bad, "tasks")
+
+    def test_session_settings_turn_off_artifacts_easel_and_the_advisor(self):
+        for stage in self.p["stages"]:
+            settings = launch.build_settings(self.r.root, stage, self.r.feature(), self.p)
+            self.assertIs(settings.get("enableArtifact"), False, stage)
+            self.assertEqual(settings.get("enabledPlugins"), {"cc-plugin-easel@builtin": False}, stage)
+            self.assertEqual(settings.get("env"), {"CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1"}, stage)
+
+    def test_session_settings_turn_off_claude_ai_connectors(self):
+        for stage in self.p["stages"]:
+            settings = launch.build_settings(self.r.root, stage, self.r.feature(), self.p)
+            self.assertIs(settings.get("disableClaudeAiConnectors"), True, stage)
+
     def test_sandbox_deny_list_matches_stage(self):
         root = self.r.root
         plan_deny = set(self.sp("plan").sandbox_deny_paths(root))
@@ -86,7 +120,7 @@ class Policy(unittest.TestCase):
     def test_settings_come_from_the_policy_and_are_session_scoped(self):
         root = self.r.root
         settings = launch.build_settings(root, "plan", self.r.feature(), self.p)
-        self.assertEqual(set(settings), {"hooks", "sandbox"})  # permissions are never touched
+        self.assertEqual(set(settings), {"hooks", "sandbox", "disableClaudeAiConnectors", "enableArtifact", "enabledPlugins", "env"})  # permissions are never touched
         self.assertFalse(settings["sandbox"]["allowUnsandboxedCommands"])
         self.assertEqual(settings["hooks"]["PreToolUse"][0]["matcher"], "Write|Edit|MultiEdit|NotebookEdit")  # no Bash parsing
         self.assertNotIn("autoAllowBashIfSandboxed", settings["sandbox"])
