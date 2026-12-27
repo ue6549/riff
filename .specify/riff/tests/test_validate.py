@@ -63,8 +63,9 @@ class G1(unittest.TestCase):
         self.r.g1_files()
         self.edit_spec("- **Readiness result**: READY FOR G1 REVIEW. Reasons: all checks pass", "- **Readiness result**: looks fine")
         self.assertEqual(codes(self.run_g1(strict=False)[0]), ["NO_OUTCOME"])
-        # record not under a "G1 Record" heading, no sections, odd ids: still a usable result
-        self.r.write(SPEC, "# Spec\n\nFR-1 prose\n\n- **FR-001**: thing\n\n- **Readiness result**: NOT READY. Reasons: x\n")
+        # record not under a "G1 Record" heading, almost no sections, odd ids: still a usable result
+        self.r.write(SPEC, "# Spec\n\nFR-1 prose\n\n- **FR-001**: thing\n\n## Contract Conflicts\n\nnone found\n\n## Open Decisions\n\nnone found\n\n"
+                           "- **Readiness result**: NOT READY. Reasons: x\n")
         rep, _ = self.run_g1(strict=False)
         self.assertTrue(rep.ok, rep.errors)
 
@@ -113,9 +114,9 @@ class G1(unittest.TestCase):
 
     def test_strict_blocks_clarify_readiness_row(self):
         self.r.g1_files()
-        self.edit_spec("| D01 | Dimension 1 | APPLICABLE |", "| D01 | Dimension 1 | CLARIFY |")
+        self.edit_spec("| performance | not applicable |", "| performance | CLARIFY |")  # the word used before `open`
         rep, info = self.run_g1()
-        self.assertIn("readiness row D01 is marked CLARIFY", "; ".join(info["blockers"]))
+        self.assertIn("area performance is still open", "; ".join(info["blockers"]))
         self.assertIn("UNRESOLVED", codes(rep))
 
     def test_strict_blocks_any_unchecked_item_however_indented(self):

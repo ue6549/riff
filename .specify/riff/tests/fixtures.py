@@ -10,8 +10,11 @@ RIFF_DIR = os.path.dirname(HERE)
 REPO = os.path.dirname(os.path.dirname(RIFF_DIR))
 sys.path.insert(0, RIFF_DIR)
 
-READINESS_ROWS = "\n".join("| D%02d | Dimension %d | %s | Reason for %d, specific to this feature | %s |" % (
-    n, n, "APPLICABLE" if n in (1, 2) else "NOT_APPLICABLE", n, "FR-001, AC-001" if n in (1, 2) else "-") for n in range(1, 16))
+from riffsdd import questions  # noqa: E402
+
+READINESS_ROWS = "\n".join("| %s | %s | %s |" % (a["id"], "covered" if a["id"] in ("purpose", "behaviour") else "not applicable",
+                           "FR-001, AC-001" if a["id"] in ("purpose", "behaviour") else
+                           "no speed limit applies to this read" if a["id"] == "performance" else "not part of this read") for a in questions.areas())
 
 
 def spec(ready=True, od_status="ANSWERED", extra_fr="", marker=False, approval_line="", passing="3/3"):
@@ -47,8 +50,8 @@ Diagnostics code cannot read how many items a section caches.
 %s
 ## Requirements Readiness Assessment *(mandatory, G1 input)*
 
-| ID | Dimension | Applicability | Reason / decision | FR / NFR / AC refs or deferral owner+risk |
-|---|---|---|---|---|
+| Area | Status | Requirements, open decision or reason |
+|---|---|---|
 %s
 
 ## Contract Conflicts
@@ -85,7 +88,7 @@ def read(path):
 
 
 def checklist(passing=3, total=3):
-    items = "\n".join("- [%s] CHK%03d Condition %d holds. (FR-001, D01)" % ("x" if i < passing else " ", i + 1, i + 1) for i in range(total))
+    items = "\n".join("- [%s] CHK%03d Condition %d holds. (FR-001, purpose)" % ("x" if i < passing else " ", i + 1, i + 1) for i in range(total))
     return """# Requirements Checklist: Cached item count
 
 **Spec**: [spec.md](../spec.md)

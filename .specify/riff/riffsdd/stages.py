@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 
-from . import approval, docs, launch, records, scope, validate
+from . import approval, docs, explain, launch, records, scope, validate
 from . import policy as pol
 from .common import FEATURE_ID_RE, Fail, Feature, current_branch, git, git_path
 
@@ -176,13 +176,37 @@ def feedback_for(root, feature, stage):
     return feedback_text(open_feedback(root, feature, stage=which))
 
 
+DOC_OF_STAGE = {"specify": "spec.md", "clarify": "spec.md", "plan": "plan.md", "tasks": "tasks.md", "analyze": "analysis.md"}
+READY_CLAIM = {"spec.md": validate.G1_OUTCOMES[0], "plan.md": validate.G2_OUTCOMES[2], "tasks.md": validate.TASKS_OUTCOMES[2], "analysis.md": validate.ANALYSIS_OUTCOMES[2]}
+
+
+def check_errors(feature, stage):
+    """What the checks cannot accept in this stage's document: records it cannot read, and, once the document says it is ready, anything
+    that would stop its approval. Open items in a document that says it is not ready are normal work, not an error."""
+    name = DOC_OF_STAGE[stage]
+    if not os.path.isfile(feature.path(name)) or (name == "spec.md" and docs.is_untouched_spec(docs.read_text(feature.path(name)))):
+        return []
+
+    def check(strict):
+        if name == "spec.md":
+            return validate.validate_g1(feature, strict=strict)
+        if name == "plan.md":
+            return validate.validate_g2(feature, strict=strict, spec_ids=validate.spec_ids_of(feature))
+        return (validate.validate_tasks if name == "tasks.md" else validate.validate_analysis)(feature, strict=strict)
+
+    report, info = check(False)
+    if (info.get("readiness" if name == "spec.md" else "outcome") or "").startswith(READY_CLAIM[name]):
+        report, info = check(True)
+    return [m for _c, m, _a in report.errors]
+
+
 def route_g1(root, feature, revise=False):
     reasons = []
     spec = feature.path("spec.md")
     text = docs.read_text(spec) if os.path.isfile(spec) else ""
     if docs.is_untouched_spec(text):
         return {"run_specify": True, "run_clarify": False, "reasons": ["the specification has not been written yet"], "open_feedback": []}
-    report, info = validate.validate_g1(feature, strict=False)
+    _report, info = validate.validate_g1(feature, strict=False)
     rf = open_feedback(root, feature, unaddressed_only=True)
     if revise:
         reasons.append("the developer asked to revise the requirements")
@@ -192,8 +216,7 @@ def route_g1(root, feature, revise=False):
         reasons.append("planning feedback awaits clarification: " + ", ".join(e["id"] for e in rf))
     if not info.get("readiness", "").startswith("READY FOR G1 REVIEW"):
         reasons.append("readiness is %r" % info.get("readiness", "missing")[:40])
-    if not report.ok:
-        reasons.append("the spec has structural errors that clarification should fix")
+    reasons.extend("a check failed: " + error for error in check_errors(feature, "clarify"))
     return {"run_specify": False, "run_clarify": bool(reasons), "reasons": reasons, "open_feedback": [e["id"] for e in rf]}
 
 
@@ -217,7 +240,7 @@ def incomplete(root, feature, stage):
     return []
 
 
-def ask_continue(stage, reasons, stdin=None, out=None):
+def ask_continue(stage, reasons, stdin=None, out=None, failed=False):
     """Ask the developer, on the terminal, whether to run another session now. True = another session, False = pause."""
     import sys
     stdin = stdin or sys.stdin
@@ -227,11 +250,11 @@ def ask_continue(stage, reasons, stdin=None, out=None):
         except (OSError, ValueError, AttributeError):
             out = sys.stderr
     label = {"clarify": "clarification", "plan": "planning", "tasks": "task breakdown", "analyze": "analysis"}.get(stage, stage)
-    out.write("\n[riff] The %s session ended, but the work is not complete:\n" % label)
+    out.write("\n[riff] The %s session ended, but %s:\n" % (label, "a check failed" if failed else "the work is not complete"))
     for reason in reasons[:6]:
         out.write("  - %s\n" % reason)
     while True:
-        out.write("Choose [1] resume %s in a new session   [2] pause here: " % label)
+        out.write("Choose [1] fix it now: a new %s session is told exactly this   [2] pause here: " % label)
         out.flush()
         line = stdin.readline()
         if not line:
@@ -243,10 +266,53 @@ def ask_continue(stage, reasons, stdin=None, out=None):
             return False
 
 
-def recovery(run_id, stage):
-    gate = "riff-%s --input feature=<id>" % {"specify": "g1", "clarify": "g1", "plan": "g2", "tasks": "g3", "analyze": "g3"}[stage]
+def _documents(root, feature):
+    return {rel: approval.blob(root, rel) for rel in approval.list_files(root, feature)}
+
+
+def run_sessions(root, feature, stage, run_id, description=""):
+    """One session, then another for as long as the developer asks. Each session is told what is wrong or unfinished right now.
+    Stops when nothing is left, when the developer pauses, or when the same problem comes back with no document changed."""
+    findings = feedback_for(root, feature, stage)  # computed once: later sessions of this run are handed the same findings
+    problems = document_problems(root, feature, stage)
+    seen = None  # what was left after the last session, with the documents as they were then
+    if not problems and stage != "specify" and launch.next_attempt(root, run_id, stage) > 1:
+        problems = incomplete(root, feature, stage)  # continuing after a pause or a crash: say what is still unfinished
+    again = "specify workflow resume %s" % run_id
+    while True:
+        launch.launch(root, stage, feature, run_id, description, findings, problems=problems)
+        if stage == "specify":
+            return  # the next workflow step checks the result; if it fails it stops there and prints the problem
+        try:
+            post_session(root, feature, run_id, stage)  # a failed session or a write outside the stage's scope stops here
+            problems = document_problems(root, feature, stage)
+        except Fail as fail:
+            if not fail.problems:
+                raise
+            problems = fail.problems
+        failed = bool(problems)
+        if not failed:
+            problems = incomplete(root, feature, stage)
+        if not problems:
+            return
+        say = explain.for_feature(root, feature.id)
+        listed = "".join("\n    - " + say(p) for p in problems[:12])
+        now = (problems, _documents(root, feature))
+        if now == seen:
+            raise Fail("the same problem came back and nothing changed", "the %s session changed no document, and this is still there:%s" % (stage, listed), None,
+                       "Stopped so it cannot repeat. Fix it by hand or decide what is needed, then: " + again)
+        seen = now
+        if not ask_continue(stage, [say(p) for p in problems], failed=failed):
+            raise Fail("paused by you", "the %s session ended with this left:%s" % (stage, listed), None,
+                       "Nothing was changed or restored. To continue: %s  (the documents are checked again and the new session is told what is wrong then)." % again)
+
+
+def recovery(run_id, stage, feature_id):
+    rerun = "specify workflow run riff-%s --input feature=%s" % ({"specify": "g1", "clarify": "g1", "plan": "g2", "tasks": "g3", "analyze": "g3"}[stage], feature_id)
+    if stage == "specify":
+        return "To continue: %s  (the next session works on the specification as it is now, and is told what is wrong with it)." % rerun
     return ("Fix the listed items yourself and run `specify workflow resume %s` to repeat this check only. "
-            "Or run `specify workflow run %s` to start a fresh %s session on the existing files (nothing is regenerated)." % (run_id, gate, stage))
+            "Or run `%s`: the next %s session is told this problem (nothing is regenerated)." % (run_id, rerun, stage))
 
 
 def records_save(root, feature, policy, stage, run_id, sid, ev):
@@ -258,19 +324,41 @@ def records_save(root, feature, policy, stage, run_id, sid, ev):
     records.save(root, feature, policy, stage, run_id, sid)
 
 
-def check_answered_entries_closed(root, feature, stage, run_id):
-    """A stage that raised feedback must close it once the spec answers it. An answered entry left OPEN (or re-used for a new question) would never be asked again."""
+def answered_left_open(feature, stage):
+    """Feedback this stage raised that the specification answers, yet is still OPEN: (sentence, its file, its prefix), or None."""
+    if stage not in ("plan", "tasks", "analyze"):
+        return None
     source, prefix = {"plan": ("plan.md", "RF"), "tasks": ("tasks.md", "TF"), "analyze": ("analysis.md", "AF")}[stage]
     if not os.path.isfile(feature.path("spec.md")) or not os.path.isfile(feature.path(source)):
-        return
+        return None
     answered = docs.answered_feedback(docs.read_text(feature.path("spec.md")))
     text = docs.read_text(feature.path(source))
     entries = {"RF": validate.rf_entries, "TF": validate.tf_entries, "AF": validate.af_entries}[prefix](text)[0]
     reopened = sorted(e["id"] for e in entries if e["status"].startswith("OPEN") and e["id"] in answered)
     if reopened:
-        raise Fail("answered feedback was left open", "%s answered in the spec's Clarifications, yet still OPEN in %s" % (", ".join(reopened), source), [feature.relpath(source)],
-            "Close the answered entry (`Status: RESOLVED (<date>: what the spec now says)`). If the answer does not settle the question, close it as `RESOLVED (superseded by %s-nn)` and raise a NEW entry with the next number; "
-            "never reuse an id. %s" % (prefix, recovery(run_id, stage)))
+        return "%s answered in the spec's Clarifications, yet still OPEN in %s" % (", ".join(reopened), source), source, prefix
+
+
+def document_problems(root, feature, stage):
+    """What is wrong in the documents now, in the words the next session and the developer are given."""
+    left = answered_left_open(feature, stage)
+    return check_errors(feature, stage) + (["%s. %s" % (left[0], how_to_close(left[2]))] if left else [])
+
+
+def how_to_close(prefix):
+    return ("Close the answered entry (`Status: RESOLVED (<date>: what the spec now says)`). If the answer does not settle the question, close it as "
+            "`RESOLVED (superseded by %s-nn)` and raise a NEW entry with the next number; never reuse an id." % prefix)
+
+
+def check_answered_entries_closed(root, feature, stage, run_id):
+    """A stage that raised feedback must close it once the spec answers it. An answered entry left OPEN (or re-used for a new question) would never be asked again."""
+    reopened = answered_left_open(feature, stage)
+    if reopened:
+        sentence, source, prefix = reopened
+        fail = Fail("answered feedback was left open", sentence, [feature.relpath(source)],
+                    "%s %s" % (how_to_close(prefix), recovery(run_id, stage, feature.id)))
+        fail.problems = ["%s. %s" % (sentence, how_to_close(prefix))]
+        raise fail
 
 
 def post_session(root, feature, run_id, stage):
@@ -278,13 +366,13 @@ def post_session(root, feature, run_id, stage):
     ev = launch.latest_evidence(root, run_id, stage)
     if ev is None:
         raise Fail("no session evidence", "no %s session was recorded for this workflow run" % stage, None,
-                   "The session never started or its record is gone. " + recovery(run_id, stage))
+                   "The session never started or its record is gone. " + recovery(run_id, stage, feature.id))
     sid = ev["session"]
     if ev.get("status") != "ended":
         raise Fail("session did not finish", "session %s has status %r (it was interrupted before the launcher could record the end)" % (sid[:8], ev.get("status")), None,
-                   recovery(run_id, stage))
+                   recovery(run_id, stage, feature.id))
     if ev.get("termination") != "exited" or ev.get("exit_code") != 0:
-        raise Fail("session did not complete normally", "termination=%s exit_code=%s" % (ev.get("termination"), ev.get("exit_code")), None, recovery(run_id, stage))
+        raise Fail("session did not complete normally", "termination=%s exit_code=%s" % (ev.get("termination"), ev.get("exit_code")), None, recovery(run_id, stage, feature.id))
     policy = pol.load_policy()
     sp = pol.StagePolicy(policy, stage, feature.rel)
     bad = [(p, k) for p, k in scope.changes(ev["before"], ev["after"]) if not sp.write_allowed(p)]
@@ -292,26 +380,26 @@ def post_session(root, feature, run_id, stage):
     if bad or git_bad:
         reason = "; ".join(["%s %s" % (p, k) for p, k in bad] + git_bad)
         raise Fail("changes outside the stage's permitted scope", reason, [p for p, _k in bad] or None,
-                   "Nothing was reverted. Review with git status and git diff and undo the unintended changes yourself. " + recovery(run_id, stage))
+                   "Nothing was reverted. Review with git status and git diff and undo the unintended changes yourself. " + recovery(run_id, stage, feature.id))
     if stage in ("specify", "clarify"):
         report, info = validate.validate_g1(feature, strict=False)
-        report.raise_if_failed("the %s session did not leave a usable G1 specification" % stage, recovery(run_id, stage))
+        report.raise_if_failed("the %s session did not leave a usable G1 specification" % stage, recovery(run_id, stage, feature.id))
     elif stage == "plan":
         approval.verify(root, feature, "g1", policy)
         report, info = validate.validate_g2(feature, strict=False, spec_ids=validate.spec_ids_of(feature))
-        report.raise_if_failed("the planning session did not leave a usable plan", recovery(run_id, stage))
+        report.raise_if_failed("the planning session did not leave a usable plan", recovery(run_id, stage, feature.id))
         check_answered_entries_closed(root, feature, "plan", run_id)
         records_save(root, feature, policy, "plan", run_id, sid, ev)
     elif stage == "tasks":
         approval.verify(root, feature, "g2", policy)
         report, info = validate.validate_tasks(feature, strict=False)
-        report.raise_if_failed("the tasks session did not leave a usable task list", recovery(run_id, stage))
+        report.raise_if_failed("the tasks session did not leave a usable task list", recovery(run_id, stage, feature.id))
         check_answered_entries_closed(root, feature, "tasks", run_id)
         records_save(root, feature, policy, "tasks", run_id, sid, ev)
     else:
         approval.verify(root, feature, "g2", policy)
         report, info = validate.validate_analysis(feature, strict=False)
-        report.raise_if_failed("the analysis session did not leave a usable analysis", recovery(run_id, stage))
+        report.raise_if_failed("the analysis session did not leave a usable analysis", recovery(run_id, stage, feature.id))
         check_answered_entries_closed(root, feature, "analyze", run_id)
         records_save(root, feature, policy, "analyze", run_id, sid, ev)
     info = dict(info, advisory=["%s: %s" % (c, m) for c, m, _a in report.warnings])
@@ -373,12 +461,13 @@ def route_g2(root, feature, revise=False):
     if not text.strip():
         reasons.append("there is no plan yet")
     else:
-        report, info = validate.validate_g2(feature)
+        _report, info = validate.validate_g2(feature)
         stale = records.problems(root, feature, policy, "plan")
         if stale:
             reasons.append("the plan was not produced from the current requirements: " + stale[0])
-        if not report.ok:
-            reasons.append("the plan has unreadable control records: " + report.errors[0][1][:80])
+        errors = check_errors(feature, "plan")
+        if errors:
+            reasons.append("a check failed: " + errors[0])
         elif info.get("outcome") != validate.G2_OUTCOMES[2]:
             reasons.append("the plan outcome is %s" % (info.get("outcome") or "missing"))
         for e in open_feedback(root, feature, stage="design"):
@@ -399,12 +488,13 @@ def route_g3(root, feature, revise=False):
     if not tasks_text.strip():
         t_reasons.append("there is no task list yet")
     else:
-        report, info = validate.validate_tasks(feature)
+        _report, info = validate.validate_tasks(feature)
         stale = records.problems(root, feature, policy, "tasks")
         if stale:
             t_reasons.append("the task list was not produced from the current approved artifacts: " + stale[0])
-        if not report.ok:
-            t_reasons.append("the task list has unreadable control records: " + report.errors[0][1][:80])
+        errors = check_errors(feature, "tasks")
+        if errors:
+            t_reasons.append("a check failed: " + errors[0])
         elif info.get("outcome") != validate.TASKS_OUTCOMES[2]:
             t_reasons.append("the task list outcome is %s" % (info.get("outcome") or "missing"))
         for e in open_feedback(root, feature, stage="tasks"):
@@ -418,8 +508,11 @@ def route_g3(root, feature, revise=False):
         if stale:
             a_reasons.append("the analysis is stale: " + stale[0])
         else:
-            report, info = validate.validate_analysis(feature)
-            if not report.ok or info.get("outcome") != validate.ANALYSIS_OUTCOMES[2]:
+            _report, info = validate.validate_analysis(feature)
+            errors = check_errors(feature, "analyze")
+            if errors:
+                a_reasons.append("a check failed: " + errors[0])
+            elif info.get("outcome") != validate.ANALYSIS_OUTCOMES[2]:
                 a_reasons.append("the analysis outcome is %s" % (info.get("outcome") or "unreadable"))
     return {"run_tasks": bool(t_reasons), "run_analyze": bool(a_reasons), "tasks_reasons": t_reasons, "analyze_reasons": a_reasons}
 
@@ -455,7 +548,7 @@ def final_outcome(root, feature, gate):
     if tinfo["open_feedback"]:  # decided by the open entries, not by the outcome line the agent wrote
         stage = validate.earliest_stage(tinfo["open_feedback"])
         return {"ready": False, "outcome": "blocked", "next": _hop(stage) if stage else "g2",
-                "message": "Tasks are blocked by upstream feedback: %s. Next: %s" % ("; ".join("%s (%s)" % (i, st) for i, _t, st in tinfo["open_feedback"]),
+                "message": "Tasks are blocked by upstream feedback: %s. Next: %s" % ("; ".join("%s: %s (for %s)" % (i, t, st) for i, t, st in tinfo["open_feedback"]),
                                                                                                     _cmd(_hop(stage) if stage else "g2", feature))}
     if tinfo["outcome"] != validate.TASKS_OUTCOMES[2]:
         return {"ready": False, "outcome": "draft", "next": "g3", "message": "The task list is a draft. Next: %s" % _cmd("g3", feature)}
@@ -468,7 +561,7 @@ def final_outcome(root, feature, gate):
     if ainfo["open_material"]:
         stage = validate.earliest_stage(ainfo["open_material"])
         return {"ready": False, "outcome": "blocked", "next": _hop(stage) if stage else "g2",
-                "message": "Analysis found material issues: %s. Next: %s" % ("; ".join("%s (%s)" % (i, st) for i, _t, st in ainfo["open_material"]),
+                "message": "Analysis found material issues: %s. Next: %s" % ("; ".join("%s: %s (for %s)" % (i, t, st) for i, t, st in ainfo["open_material"]),
                                                                                          _cmd(_hop(stage) if stage else "g2", feature))}
     if ainfo["outcome"] != validate.ANALYSIS_OUTCOMES[2]:
         return {"ready": False, "outcome": "draft", "next": "g3", "message": "The analysis is incomplete. Next: %s" % _cmd("g3", feature)}

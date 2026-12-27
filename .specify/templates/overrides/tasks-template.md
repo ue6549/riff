@@ -122,6 +122,6 @@ None found
 ## Tasks Record
 
 - **Readiness result**: [BLOCKED — UPSTREAM FEEDBACK | DRAFT — NEEDS REVIEW | READY FOR ANALYSIS]. Reasons: [...]
-- **Open blockers**: [open TF IDs, or none]
+- **Open blockers**: [open TF IDs, or exactly `none`]
 <!-- BLOCKED: at least one TF entry is OPEN. DRAFT: the breakdown is incomplete (name what is missing). READY FOR ANALYSIS: every approved requirement and every PLANNED
      test-plan row is covered by a task, dependencies are explicit, and no TF entry is OPEN. The tasks record has no approval field; G3 approval is a workflow gate and a git tag. -->

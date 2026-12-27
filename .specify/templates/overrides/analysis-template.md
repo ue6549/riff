@@ -47,6 +47,6 @@ None found
 ## Analysis Record
 
 - **Readiness result**: [BLOCKED — MATERIAL FINDINGS | DRAFT — ANALYSIS INCOMPLETE | READY FOR G3 REVIEW]. Reasons: [...]
-- **Open blockers**: [open material AF IDs, or none]
+- **Open blockers**: [open material AF IDs, or exactly `none`]
 <!-- BLOCKED: at least one MATERIAL finding is OPEN. DRAFT: the analysis is not finished (name what is missing). READY FOR G3 REVIEW: no MATERIAL finding is OPEN.
      Advisory findings may stay OPEN; list them here so the approver sees them. The record has no approval field; G3 approval is a workflow gate and a git tag. -->

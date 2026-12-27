@@ -70,7 +70,8 @@ def record_fields(body):
 
 
 def split_row(line):
-    cells = re.split(r"(?<!\\)\|", line.strip())
+    line = re.sub(r"`[^`\n]*`", lambda m: m.group(0).replace("\\|", "|").replace("|", "\\|"), line.strip())  # a pipe inside `code` is text
+    cells = re.split(r"(?<!\\)\|", line)
     if cells and cells[0].strip() == "":
         cells = cells[1:]
     if cells and cells[-1].strip() == "":
@@ -124,17 +125,87 @@ def record_field(text, name):
     return record_fields(clean(text)).get(name, [])
 
 
-def status_rows(body, id_prefix):
-    """[(id, status)] for table rows whose first cell is `<id_prefix>-nn`. The status column is the one headed 'Status'."""
-    out = []
-    for table in tables(body):
-        column = next((i for i, h in enumerate(table["header"]) if "status" in h.lower()), None)
-        if column is None:
+def uncomment(text):
+    """Comments and fenced code blanked, line numbers kept. Inline code stays: an ID or a status written as `X` must still be read."""
+    return FENCE_RE.sub(lambda m: "\n" * m.group(0).count("\n"), strip_comments(text))
+
+
+def plain(value):
+    """A cell, heading or field value without its Markdown decoration."""
+    value = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", value or "")
+    return re.sub(r"\*|`|~~|__", "", value).strip().strip("_").strip()
+
+
+def section_lines(text, prefix):
+    """[(line_number, line)] of every section whose title starts with `prefix`. `text` is already uncommented."""
+    lines = text.split("\n")
+    marks = headings(text)
+    found = []
+    for index, (level, title, number) in enumerate(marks):
+        if plain(_norm(title)).startswith(prefix.lower()):
+            end = next((n - 1 for later, _t, n in marks[index + 1:] if later <= level), len(lines))
+            found.extend((i + 1, lines[i]) for i in range(number, end))
+    return found
+
+
+def table_blocks(numbered):
+    """Runs of consecutive lines that start with `|`: [[(line_number, line), ...]]."""
+    blocks, current = [], []
+    for number, line in numbered:
+        if line.strip().startswith("|"):
+            current.append((number, line))
+        elif current:
+            blocks.append(current)
+            current = []
+    return blocks + ([current] if current else [])
+
+
+def _is_separator(line):
+    return all(re.match(r"^:?-{2,}:?$", c) for c in split_row(line) if c)
+
+
+def numbered_rows(numbered):
+    """(header, [(line_number, cells)], orphans): every table row of these lines. A row that is not under a header and separator is an orphan."""
+    out, orphans = [], []
+    for block in table_blocks(numbered):
+        if len(block) < 2 or not _is_separator(block[1][1]):
+            orphans.extend(block)
             continue
-        for row in table["rows"]:
-            if row and re.match(r"^%s-\d+$" % id_prefix, row[0]):
-                out.append((row[0], row[column].strip() if len(row) > column else ""))
-    return out
+        header = split_row(block[0][1])
+        out.append((header, [(n, split_row(line)) for n, line in block[2:]]))
+    return out, orphans
+
+
+_EMPTY_CELL = re.compile(r"^(|-+|—|–|none|none found|n/a)\.?$", re.I)
+
+
+def register_rows(numbered, prefix):
+    """The rows of a control table (Open Decisions, Contract Conflicts, Human Decisions): (rows, problems).
+    A row is {id, line, status (None: the table has no Status column), cells by header}. Nothing is skipped without a problem."""
+    rows, problems = [], []
+    written = "%s-%s" % (prefix, "01" if prefix == "HD" else "001")
+    tables_found, orphans = numbered_rows(numbered)
+    for number, line in orphans:
+        problems.append((number, "this table row is not under a header line and a `|---|` line, so it cannot be read: %r. Move the %s row into the table."
+                         % (line.strip()[:60], prefix)))
+    for number, line in numbered:
+        if not line.strip().startswith("|") and "|" in line and re.match(r"^%s-\d+\s*\|" % prefix, plain(line)):
+            problems.append((number, "this %s row does not start with `|`, so it cannot be read. Start the row with `|`." % prefix))
+    for header, body in tables_found:
+        names = [plain(h).lower() for h in header]
+        column = next((i for i, h in enumerate(names) if "status" in h), None)
+        for number, cells in body:
+            first = plain(cells[0]) if cells else ""
+            if all(_EMPTY_CELL.match(plain(c)) for c in cells):
+                continue
+            if not re.match(r"^%s-\d+$" % prefix, first):
+                problems.append((number, "cannot read the ID %r. Write only the ID, such as %s, in the first column." % (first[:40], written)))
+                continue
+            status = None if column is None else (cells[column] if len(cells) > column else "")
+            if column is None:
+                problems.append((number, "%s is in a table that has no Status column. Add a column headed `Status`." % first))
+            rows.append({"id": first, "line": number, "status": None if status is None else plain(status), "cells": dict(zip(names, cells))})
+    return rows, problems
 
 
 ANSWER_RE = re.compile(r"^\s*[-*]\s+(?:\*\*)?((?:RF|TF|AF)-\d+) answered(?:\*\*)?\s*:\s*(\S.*)$", re.M)

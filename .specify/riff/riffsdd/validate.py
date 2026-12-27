@@ -2,8 +2,9 @@
 
 Scripts enforce transitions, ownership and approval conditions; agents assess engineering content (rubric, checklist, self-review);
 humans decide and approve. So this module reads only a few control records: the readiness result, the open-blockers line, the status
-columns of the Open Decisions / Contract Conflicts / Human Decisions tables, checklist boxes, `[NEEDS CLARIFICATION]` markers, and
-the Requirements Feedback entries. It does not check section layout, id formats, references, traceability or matrix contents.
+columns of the Open Decisions / Contract Conflicts / Human Decisions tables, open readiness rows, checklist boxes, `[NEEDS CLARIFICATION]`
+markers, and the feedback entries. A control record it cannot read stops the gate. It does not check other section layout, references,
+traceability or matrix contents.
 
 Two strengths: lenient (after a session: a valid incomplete outcome is accepted) and strict (before approval: ready and nothing open)."""
 from __future__ import annotations
@@ -18,8 +19,9 @@ G1_OUTCOMES = ("READY FOR G1 REVIEW", "NOT READY")
 G2_OUTCOMES = ("BLOCKED — REQUIREMENTS CLARIFICATION", "DRAFT — NEEDS REVIEW", "READY FOR G2 REVIEW")
 TASKS_OUTCOMES = ("BLOCKED — UPSTREAM FEEDBACK", "DRAFT — NEEDS REVIEW", "READY FOR ANALYSIS")
 ANALYSIS_OUTCOMES = ("BLOCKED — MATERIAL FINDINGS", "DRAFT — ANALYSIS INCOMPLETE", "READY FOR G3 REVIEW")
-NONE_RE = re.compile(r"^\W*(none|n/a|no blockers|nothing)\b", re.I)
-EMPTY_VALUES = ("", "-", "—")
+PLAIN_NONE_RE = re.compile(r"^none\.?$", re.I)
+NONE_LIKE_RE = re.compile(r"^(none\b|n/a\b|no\b|nothing\b|[-—–]|$)", re.I)
+CONFLICT_STATUS_RE = re.compile(r"^(OPEN|DECIDED|G1-CONFIRMED|WITHDRAWN)(?![\w-])", re.I)  # the rulebook's list (section 6)
 
 
 class Report(object):
@@ -42,14 +44,12 @@ class Report(object):
     def raise_if_failed(self, title, next_action):
         if self.errors:
             affected = sorted({e[2] for e in self.errors if e[2]})
-            reason = "; ".join("[%s] %s" % (c, m) for c, m, _a in self.errors[:12])
+            reason = "".join("\n    - [%s] %s" % (c, m) for c, m, _a in self.errors[:12])
             if len(self.errors) > 12:
-                reason += "; and %d more" % (len(self.errors) - 12)
-            raise Fail(title, reason, affected, next_action)
-
-
-def _is_none(value):
-    return value is None or value.strip() in EMPTY_VALUES or bool(NONE_RE.match(value.strip()))
+                reason += "\n    - and %d more" % (len(self.errors) - 12)
+            fail = Fail(title, reason, affected, next_action)
+            fail.problems = [m for _c, m, _a in self.errors[:12]]
+            raise fail
 
 
 def _present(feature, name):
@@ -80,31 +80,84 @@ def _outcome(text, outcomes, report, artifact):
     return outcome, value
 
 
+def _open_blockers(text, report, artifact, strict):
+    """The `Open blockers` line. Only a plain `none` is none; "none except X" is unreadable and stops. A list of blockers is normal while
+    work goes on and stops approval. Returns "none", "listed", "unclear" or None (no such line)."""
+    found = [(number, docs.plain(m.group(1))) for number, line in enumerate(docs.uncomment(text).split("\n"), 1)
+             for m in [re.match(r"^\s*[-*]\s+\*\*Open blockers\*\*\s*:(.*)$", line)] if m]
+    if not found:
+        return None
+    if len(found) > 1:
+        report.error("DUPLICATE_FIELD", "lines %s: record field 'Open blockers' appears %d times; keep one" % (", ".join(str(n) for n, _v in found), len(found)), artifact)
+    number, value = found[0]
+    if PLAIN_NONE_RE.match(value):
+        return "none"
+    if NONE_LIKE_RE.match(value):
+        report.error("BLOCKERS_LINE", "line %d: Open blockers says %r. Write exactly `none`, or list the IDs that still block." % (number, value[:80]), artifact)
+        return "unclear"
+    if strict:
+        report.error("UNRESOLVED", "line %d: Open blockers still lists %r. It must say `none` before approval." % (number, value[:80]), artifact)
+    return "listed"
+
+
+def _register(body, title, prefix, report, artifact, required=True):
+    """The rows of one control table, with everything that cannot be read reported."""
+    found = docs.section_lines(body, title)
+    if not found and required:
+        report.error("MISSING_SECTION", "the section `## %s` is missing or renamed. Add it back with exactly that heading; write `none found` inside if there is nothing." % title, artifact)
+    rows, problems = docs.register_rows(found, prefix)
+    for number, message in problems:
+        report.error("UNREADABLE_ROW", "line %d: %s" % (number, message), artifact)
+    return rows
+
+
+def _open_areas(body, accepted):
+    """Readiness rows marked `open` (or the older `CLARIFY`). An open row blocks unless every open decision it names was accepted as a risk."""
+    blockers = []
+    tables_found, _orphans = docs.numbered_rows(docs.section_lines(body, "Requirements Readiness Assessment"))
+    for header, rows in tables_found:
+        column = next((i for i, h in enumerate(header) if "status" in h.lower()), None)
+        for number, cells in rows:
+            values = [docs.plain(c).lower() for c in cells]
+            marked = column is not None and len(values) > column and re.match(r"(open|clarify)\b", values[column])
+            if not (marked or any(v in ("open", "clarify") for v in values[1:])):
+                continue
+            named = re.findall(r"\bOD-\d+", " ".join(cells))
+            if not named or any(n not in accepted for n in named):
+                blockers.append("line %d: area %s is still open (%s)" % (number, docs.plain(cells[0]), ", ".join(named) or "it names no open decision"))
+    return blockers
+
+
 # ---------------------------------------------------------------- G1
 
-def g1_blockers(spec_text, items):
-    """What keeps G1 from approval, computed from the explicit control records only."""
-    body = docs.clean(spec_text)
-    od = docs.status_rows("\n".join(docs.sections(body, "Open Decisions")), "OD")
-    con = docs.status_rows("\n".join(docs.sections(body, "Contract Conflicts")), "CON")
-    blockers = []
-    for key, status in od:
-        status = status.upper()
+def g1_blockers(spec_text, items, report, artifact):
+    """What keeps G1 from approval, computed from the explicit control records only. Records that cannot be read are errors in `report`."""
+    body = docs.uncomment(spec_text)
+    od = _register(body, "Open Decisions", "OD", report, artifact)
+    con = _register(body, "Contract Conflicts", "CON", report, artifact)
+    blockers, accepted = [], set()
+    for row in od:
+        key, status = row["id"], (row["status"] or "").upper()
         if status.startswith("OPEN"):
             blockers.append("%s is OPEN" % key)
         elif not status.startswith(("ANSWERED", "ACCEPTED", "WITHDRAWN", "SUPERSEDED")):
             blockers.append("%s has unrecognized status %r (use OPEN, ANSWERED, ACCEPTED-DEFERRAL or WITHDRAWN)" % (key, status[:30]))
-    blockers += ["%s is OPEN" % key for key, status in con if status.upper().startswith("OPEN")]
-    for table in docs.tables("\n".join(docs.sections(body, "Requirements Readiness Assessment"))):
-        for row in table["rows"]:
-            if row and any(cell.strip().upper() == "CLARIFY" for cell in row[1:]):
-                blockers.append("readiness row %s is marked CLARIFY" % row[0])
+        if status.startswith("ACCEPTED"):
+            accepted.add(key)
+    for row in con:
+        if row["status"] is None:
+            continue  # already reported: no Status column
+        match = CONFLICT_STATUS_RE.match(row["status"])
+        if not match:
+            report.error("CONFLICT_STATUS", "line %d: conflict %s has status %r. Use OPEN, DECIDED, G1-CONFIRMED or WITHDRAWN." % (row["line"], row["id"], row["status"][:30]), artifact)
+        elif match.group(1).upper() == "OPEN":
+            blockers.append("%s is OPEN" % row["id"])
+    blockers += _open_areas(body, accepted)
     blockers += ["%s unchecked" % cid for done, cid in items if not done]
-    deferred = {key for key, status in od if status.upper().startswith("ACCEPTED")}
-    for number, line in enumerate(body.split("\n"), 1):
+    for number, line in enumerate(docs.clean(spec_text).split("\n"), 1):
         if "[NEEDS CLARIFICATION" in line:
             refs = re.findall(r"OD-\d+", line)
-            if not refs or any(r not in deferred for r in refs):
+            if not refs or any(r not in accepted for r in refs):
                 blockers.append("[NEEDS CLARIFICATION] marker on line %d" % number)
     return blockers
 
@@ -121,13 +174,13 @@ def validate_g1(feature, strict=False):
         return report, {"untouched": True, "readiness": "", "blockers": [], "open_decisions": [], "checklist": "0/0"}
     _legacy_approval(text, report, spec_rel)
     outcome, readiness = _outcome(text, G1_OUTCOMES, report, spec_rel)
-    open_blockers = _single(text, "Open blockers", report, spec_rel)
+    _open_blockers(text, report, spec_rel, strict)
     items = []
     if not _present(feature, "checklists/requirements.md"):
         report.error("MISSING_ARTIFACT", "checklists/requirements.md is missing or empty", chk_rel)
     else:
         items = docs.checkbox_items(docs.read_text(feature.path("checklists/requirements.md")))
-    blockers = g1_blockers(text, items)
+    blockers = g1_blockers(text, items, report, spec_rel)
     ready = outcome == G1_OUTCOMES[0]
     if not re.search(r"\*\*N?FR-\d", docs.clean(text)):
         report.warn("NO_REQUIREMENTS", "no **FR-nnn** requirement found", spec_rel)
@@ -142,10 +195,10 @@ def validate_g1(feature, strict=False):
             report.error("NOT_READY", "G1 is not READY FOR G1 REVIEW (result: %s)" % (readiness[:60] or "missing"), spec_rel)
         if not items and os.path.isfile(feature.path("checklists/requirements.md")):
             report.error("CHECKLIST_EMPTY", "the checklist has no CHKnnn checkbox items", chk_rel)
-        if blockers:
-            report.error("UNRESOLVED", "unresolved: " + "; ".join(blockers[:8]) + ("; and %d more" % (len(blockers) - 8) if len(blockers) > 8 else ""), spec_rel)
-        if open_blockers is not None and not _is_none(open_blockers):
-            report.error("UNRESOLVED", "the record's Open blockers says %r" % open_blockers[:80], spec_rel)
+        for blocker in blockers[:8]:
+            report.error("UNRESOLVED", blocker, spec_rel)
+        if len(blockers) > 8:
+            report.error("UNRESOLVED", "and %d more open items" % (len(blockers) - 8), spec_rel)
     open_od = [b.split(" ")[0] for b in blockers if re.match(r"^OD-\d+ ", b)]
     return report, {"readiness": readiness, "blockers": blockers, "open_decisions": open_od,
                     "checklist": "%d/%d" % (sum(1 for d, _c in items if d), len(items))}
@@ -164,32 +217,39 @@ def stage_of(value):
 
 
 def feedback_entries(text, prefix, section):
-    """Entries `### PREFIX-nn: title` of a feedback section with `- **Status**: OPEN | RESOLVED (...)`, optional `Severity` and `Responsible stage`.
-    Returns (entries, section body)."""
-    found = docs.sections(docs.clean(text), section)
-    out = []
-    if not found:
-        return out, ""
-    for block in re.split(r"(?m)^###\s+", found[0])[1:]:
-        match = re.match(r"(%s-\d+)\b[\s:.—–-]*(.*)" % prefix, block.split("\n", 1)[0])
+    """Entries `### PREFIX-nn: title` with `- **Status**: OPEN | RESOLVED (...)`, optional `Severity` and `Responsible stage`, at any heading
+    level. Returns (entries, [(line, problem)]): a heading in the feedback section that names an entry but cannot be read is a problem."""
+    body = docs.uncomment(text)
+    lines = body.split("\n")
+    marks = docs.headings(body)
+    inside = {number for number, _line in docs.section_lines(body, section)}
+    start_re = re.compile(r"^(%s-\d+)\b\]?[\s:.—–-]*(.*)$" % prefix)
+    out, problems, read_until = [], [], 0
+    for index, (level, title, number) in enumerate(marks):
+        name = docs.plain(title).lstrip("[ ")
+        match = start_re.match(name)
         if not match:
+            if number in inside and number > read_until and re.search(r"\b%s-\d+" % prefix, name):
+                problems.append((number, "cannot read the feedback heading %r. Write `### %s-nn: title`." % (title[:60], prefix)))
             continue
-        if match.group(2).strip().startswith("["):  # an unfilled template placeholder, not an entry
+        read_until = next((n - 1 for later, t, n in marks[index + 1:] if later <= level or start_re.match(docs.plain(t).lstrip("[ "))), len(lines))
+        fields = {k: docs.plain(v[0]) for k, v in docs.record_fields("\n".join(lines[number:read_until])).items()}
+        status = fields.get("Status", "").upper()
+        if match.group(2).startswith("["):  # the template's unfilled example
             continue
-        fields = docs.record_fields(block)
-        out.append({"id": match.group(1), "title": match.group(2).strip(), "status": fields.get("Status", [""])[0].strip().upper(),
-                    "severity": fields.get("Severity", [""])[0].strip().upper(),
-                    "stage_text": fields.get("Responsible stage", [""])[0], "stage": stage_of(fields.get("Responsible stage", [""])[0]),
-                    "question": fields.get("Question or decision needed", [""])[0]})
-    return out, found[0]
+        out.append({"id": match.group(1), "line": number, "title": match.group(2).strip(), "status": status,
+                    "severity": fields.get("Severity", "").upper(),
+                    "stage_text": fields.get("Responsible stage", ""), "stage": stage_of(fields.get("Responsible stage", "")),
+                    "question": fields.get("Question or decision needed", "")})
+    return out, problems
 
 
 def rf_entries(text):
     """Requirements Feedback entries of plan.md (RF-nn). They always concern requirements."""
-    entries, body = feedback_entries(text, "RF", "Requirements Feedback")
+    entries, problems = feedback_entries(text, "RF", "Requirements Feedback")
     for e in entries:
         e["stage"] = "requirements"
-    return entries, body
+    return entries, problems
 
 
 def tf_entries(text):
@@ -214,19 +274,29 @@ def validate_g2(feature, strict=False, spec_ids=None):
     plan = docs.read_text(feature.path("plan.md"))
     _legacy_approval(plan, report, plan_rel)
     outcome, _readiness = _outcome(plan, G2_OUTCOMES, report, plan_rel)
-    open_blockers = _single(plan, "Open blockers", report, plan_rel)
-    rfs, _body = rf_entries(plan)
+    blockers_line = _open_blockers(plan, report, plan_rel, strict)
+    rfs, problems = rf_entries(plan)
+    _heading_problems(problems, report, plan_rel)
     open_rf = [r for r in rfs if r["status"].startswith("OPEN")]
     for r in rfs:
         if not (r["status"].startswith("OPEN") or r["status"].startswith("RESOLVED")):
-            report.error("RF_STATUS", "%s has status %r; use `OPEN` or `RESOLVED (<date>: what the spec now says)`" % (r["id"], r["status"][:40]), plan_rel)
+            report.error("RF_STATUS", "line %d: %s has status %r; use `OPEN` or `RESOLVED (<date>: what the spec now says)`" % (r["line"], r["id"], r["status"][:40]), plan_rel)
     if outcome == G2_OUTCOMES[0] and not open_rf:
         report.error("BLOCKED_WITHOUT_FEEDBACK", "the outcome is BLOCKED but no `### RF-nn` entry with `Status: OPEN` is recorded, so clarification has nothing to read", plan_rel)
-    open_hd = [h for h, s in docs.status_rows("\n".join(docs.sections(docs.clean(plan), "Human Decisions Required")), "HD") if not s.upper().startswith("DECIDED")]
+    open_hd = []
+    for row in _register(docs.uncomment(plan), "Human Decisions Required", "HD", report, plan_rel, required=False):
+        status = row["status"] or ""
+        if re.match(r"DECIDED(?![\w-])", status, re.I):
+            continue
+        if re.match(r"WITHDRAWN(?![\w-])", status, re.I):
+            if re.search(r"\w", status[len("WITHDRAWN"):]):
+                continue
+            report.error("DECISION_STATUS", "line %d: human decision %s is WITHDRAWN without a reason. Write `WITHDRAWN (why)`." % (row["line"], row["id"]), plan_rel)
+        open_hd.append(row["id"])
     ready = outcome == G2_OUTCOMES[2]
     if open_rf and outcome not in (None, G2_OUTCOMES[0]) and not strict:
         report.warn("FEEDBACK_OUTCOME", "%s is OPEN but the outcome is not BLOCKED" % ", ".join(r["id"] for r in open_rf), plan_rel)
-    if ready and (open_hd or (open_blockers is not None and not _is_none(open_blockers))) and not strict:
+    if ready and (open_hd or blockers_line == "listed") and not strict:
         report.warn("READY_CLAIM", "the record says READY but decisions or blockers are open", plan_rel)
     if outcome is not None and outcome != G2_OUTCOMES[0] and spec_ids:
         mentioned = set(re.findall(r"\bN?FR-\d{3}[a-z]*\b", docs.clean(plan)))
@@ -245,9 +315,7 @@ def validate_g2(feature, strict=False, spec_ids=None):
         if open_rf:
             report.error("OPEN_FEEDBACK", "requirements feedback is OPEN: " + ", ".join(r["id"] for r in open_rf), plan_rel)
         if open_hd:
-            report.error("OPEN_DECISION", "human decisions are not DECIDED: " + ", ".join(open_hd), plan_rel)
-        if open_blockers is not None and not _is_none(open_blockers):
-            report.error("UNRESOLVED", "the record's Open blockers says %r" % open_blockers[:80], plan_rel)
+            report.error("OPEN_DECISION", "human decisions still open: %s. Each needs `DECIDED (who, date)` or `WITHDRAWN (why)`." % ", ".join(open_hd), plan_rel)
     return report, {"outcome": outcome, "open_rf": [r["id"] + ": " + r["title"] for r in open_rf], "open_decisions": open_hd}
 
 
@@ -256,10 +324,15 @@ def validate_g2(feature, strict=False, spec_ids=None):
 TASK_ITEM_RE = re.compile(r"^\s*[-*]\s+\[[ xX]\]\s+T\d+", re.M)
 
 
+def _heading_problems(problems, report, artifact):
+    for number, message in problems:
+        report.error("FEEDBACK_HEADING", "line %d: %s" % (number, message), artifact)
+
+
 def _check_entries(entries, report, artifact, allowed_stages, severity=False):
     for e in entries:
         if not (e["status"].startswith("OPEN") or e["status"].startswith("RESOLVED")):
-            report.error("FEEDBACK_STATUS", "%s has status %r; use `OPEN` or `RESOLVED (<date>: what changed)`" % (e["id"], e["status"][:40]), artifact)
+            report.error("FEEDBACK_STATUS", "line %d: %s has status %r; use `OPEN` or `RESOLVED (<date>: what changed)`" % (e["line"], e["id"], e["status"][:40]), artifact)
         if e["stage"] not in allowed_stages:
             report.error("FEEDBACK_STAGE", "%s has Responsible stage %r; use one of: %s" % (e["id"], e["stage_text"][:30], ", ".join(sorted(allowed_stages))), artifact)
         if severity and e["severity"] not in ("MATERIAL", "ADVISORY"):
@@ -279,8 +352,9 @@ def validate_tasks(feature, strict=False):
     text = docs.read_text(feature.path("tasks.md"))
     _legacy_approval(text, report, rel)
     outcome, _readiness = _outcome(text, TASKS_OUTCOMES, report, rel)
-    open_blockers = _single(text, "Open blockers", report, rel)
-    entries, _body = tf_entries(text)
+    _open_blockers(text, report, rel, strict)
+    entries, problems = tf_entries(text)
+    _heading_problems(problems, report, rel)
     _check_entries(entries, report, rel, {"requirements", "design", "verification"})
     open_tf = [e for e in entries if e["status"].startswith("OPEN")]
     items = len(TASK_ITEM_RE.findall(docs.clean(text)))
@@ -297,8 +371,6 @@ def validate_tasks(feature, strict=False):
             report.error("OPEN_FEEDBACK", "upstream feedback is OPEN: " + ", ".join(e["id"] for e in open_tf), rel)
         if not items:
             report.error("NO_TASKS", "tasks.md has no `- [ ] Tnnn` task item", rel)
-        if open_blockers is not None and not _is_none(open_blockers):
-            report.error("UNRESOLVED", "the record's Open blockers says %r" % open_blockers[:80], rel)
     return report, {"outcome": outcome, "open_feedback": [(e["id"], e["title"], e["stage"]) for e in open_tf], "tasks": items}
 
 
@@ -312,8 +384,9 @@ def validate_analysis(feature, strict=False):
     text = docs.read_text(feature.path("analysis.md"))
     _legacy_approval(text, report, rel)
     outcome, _readiness = _outcome(text, ANALYSIS_OUTCOMES, report, rel)
-    open_blockers = _single(text, "Open blockers", report, rel)
-    entries, _body = af_entries(text)
+    _open_blockers(text, report, rel, strict)
+    entries, problems = af_entries(text)
+    _heading_problems(problems, report, rel)
     _check_entries(entries, report, rel, {"requirements", "design", "verification", "tasks"}, severity=True)
     open_entries = [e for e in entries if e["status"].startswith("OPEN")]
     material = [e for e in open_entries if e["severity"] == "MATERIAL"]
@@ -327,8 +400,6 @@ def validate_analysis(feature, strict=False):
             report.error("NOT_READY", "analysis is not READY FOR G3 REVIEW (outcome: %s)" % (outcome or "missing"), rel)
         if material:
             report.error("OPEN_FINDING", "material findings are OPEN: " + ", ".join(e["id"] for e in material), rel)
-        if open_blockers is not None and not _is_none(open_blockers):
-            report.error("UNRESOLVED", "the record's Open blockers says %r" % open_blockers[:80], rel)
     return report, {"outcome": outcome, "open_material": [(e["id"], e["title"], e["stage"]) for e in material],
                     "open_advisory": [(e["id"], e["title"], e["stage"]) for e in advisory]}
 

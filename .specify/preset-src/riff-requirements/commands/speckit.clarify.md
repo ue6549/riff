@@ -25,9 +25,8 @@ In a governed session (system prompt contains `RIFF GOVERNED SESSION`) a runtime
 2. Before asking anything, check whether it is already decided: the spec's Clarifications, Open Decisions and Contract Conflicts,
    approved decisions (`docs/adr/`, `docs/engineering/policy-decisions.md`), `docs/engineering/constraints.md`, the task's `docs/BACKLOG.md`
    entry (read-only). Cite what an approved source already answers instead of asking.
-3. **Challenge the requirements yourself.** Run the gap sweep of rubric section 2 over the whole spec, not only over its open items: resource and instance identity; selection and lookup behavior;
-   optional, omitted, default and invalid inputs; empty and duplicate states; initialization, ownership, lifecycle and state transitions; concurrency and operating conditions; existing behavior and compatibility;
-   failure behavior and observable acceptance. Look especially for **unsupported assumptions** (what does the spec take for granted about existing behavior?), **default behavior**, **identity and resource selection**,
+3. **Challenge the requirements yourself.** The question list of 11 areas is in your system prompt (standalone: `.specify/riff/questions.json`). Follow the steps of rubric section 2 over the whole spec, not only over its open items:
+   affected modules; what each promises and expects; whether this feature depends on it, keeps it or changes it; each input, result and stored thing through the 11 areas. Look especially for **unsupported assumptions** (what does the spec take for granted about existing behavior?), **default behavior**, **identity and resource selection**,
    **a misunderstanding of how the existing system works**, and **contradictions** between requirements, evidence and contracts.
 4. **Read the source as far as the question needs** (rubric section 3). When a requirement or assumption depends on what an existing mechanism does, find the actual callers, registrations, bindings and configuration and follow the references
    until you can say what the system does on the path the requirement concerns. Do not stop after one span if the evidence is still thin; do stop when it is enough to understand the requirements question. A declaration, class, comment or registry entry is not evidence of use.
@@ -35,7 +34,7 @@ In a governed session (system prompt contains `RIFF GOVERNED SESSION`) a runtime
 5. **Persist what you find.** Findings and accepted answers go into the permitted requirements files: a settled answer into the requirement text, a Clarifications bullet and the checklist; a fact about current behavior into *Current Behavior* with its label;
    an unsettled behavior question as an Open Decision; a technical question that would not change intent or acceptance as a Planning note. Nothing important may exist only in this conversation.
 6. **Decisions belong to the provider.** For unresolved intended behavior, ask. A behavior-affecting question you leave open, or an assumption whose failure would change behavior, scope, a default, compatibility or acceptance, keeps G1 NOT READY: make it an Open Decision.
-   Do not close it with your own recommendation. List every UNCONFIRMED assumption and every `REC` the spec relies on in the G1 Record's *Awaiting G1 confirmation* line, so the approver sees what they accept at the gate. Use only the rubric labels (never "agent reading").
+   Do not close it with your own recommendation. Every assumption and every `REC` the spec relies on is one line in *Assumptions*: `- A-001 (`ASSUMED` or `REC`): <text>. If false: <what goes wrong>. Confirmed by <who, when> | UNCONFIRMED: <who must confirm>`. Write it in plain words: a script shows these lines on the G1 approval screen, confirmed ones with the name and date. Use only the rubric labels (never "agent reading").
 
 **Writing.** Questions, spec text and the report follow the [writing standard](docs/adlc/ADLC.md#writing-standard-for-sdd-artifacts).
 
@@ -55,13 +54,13 @@ Later stages record requirements questions they could not settle: Planning as `#
 
 | Upstream rule | Riff rule |
 |---|---|
-| Step 3: generic 10-category taxonomy | Scan by the rubric: the 15 dimensions and list-engine addendum, every `CLARIFY` row, `OPEN` Open Decision, `OPEN` Contract Conflict, `[NEEDS CLARIFICATION]` marker and unchecked checklist item, plus the upstream taxonomy for anything else. Rank by impact on acceptance behavior, platform scope, user-visible failure, compatibility/safety and the test oracle. Do not quiz on every dimension. |
+| Step 3: generic 10-category taxonomy | Scan by the rubric: the steps of section 2, every `open` Readiness row, `OPEN` Open Decision, `OPEN` Contract Conflict, `[NEEDS CLARIFICATION]` marker and unchecked checklist item, plus the upstream taxonomy for anything else. Rank by impact on acceptance behavior, platform scope, user-visible failure, compatibility/safety and the test oracle. Do not quiz on every area. |
 | Step 4: answerable as multiple choice or "<=5 words" | Answers may be as long as the decision needs. Never truncate the provider's answer. |
 | Step 5: "Recommended" option prominent, at the top; "yes"/"recommended" shortcut | Use the question format of rubric section 4 (Where we are / Question with OD id / Why it matters / neutral options in a table / Engineering note after the options). Recommend only when verified evidence supports one option; otherwise "No recommendation: <why>". A recommendation is a `REC`, never a requirement; if the provider says "go with your note", record *provider accepted agent recommendation*. |
 | Step 5: "Never reveal future queued questions" | Unchanged. |
 | Step 7: contradiction check only for the item just resolved | After **every** answer sweep it against all earlier answers, FR/NFR/AC, Scope and existing contracts (below). |
 | Step 9: toggle only `[ ]`/`[x]` markers, change nothing else | The checklist is short, so also: correct refs that changed, drop items that no longer apply, add one only for a condition the new requirements create, recompute the summary and date (below). |
-| "No critical ambiguities detected ... suggest proceeding" | Only if every checklist item is `[x]`, the checklist is not empty, no Open Decision or Contract Conflict is `OPEN`, and your own gap sweep found nothing new; otherwise report the G1 blockers. |
+| "No critical ambiguities detected ... suggest proceeding" | Only if every checklist item is `[x]`, the checklist is not empty, no Open Decision or Contract Conflict is `OPEN`, and your own run through rubric section 2 found nothing new; otherwise report the G1 blockers. |
 | Closing advice such as "run /speckit-plan" or "run clarify again" | The workflow decides. In a governed session tell the developer to type `/exit` when finished: if work remains the workflow asks whether to continue clarification or pause; otherwise the approval review follows. Never suggest planning before G1 is approved. |
 
 ### After each accepted answer
@@ -75,7 +74,7 @@ Later stages record requirements questions they could not settle: Planning as `#
    leaves it `OPEN` with what remains; new unknowns become new ODs. Label the answer `PROVIDER`. An FR traces to a `PROVIDER` answer or an
    `APPROVED` source, never to your recommendation.
 3. **Keep history and the current text separate.** If an answer makes an earlier conflict or exception moot, set that `CON` row to `WITHDRAWN` with one line saying what changed, keep it, and make sure no current text still says the requirement violates the rule. If two requirements now state the same behavior, merge them (rubric section 1, *State each behavior once*).
-4. **"Skip X" / exclusion / deferral requests**: rubric section 1 (record as `PROVIDER`, then run the four risk tests: if none is met it is an ordinary exclusion, so record it as the provider's decision, mark the affected rows `NOT_APPLICABLE` (or `APPLICABLE` for the in-scope part) citing it, and neither ask why nor mark a row `CLARIFY`; if a test is met, ask for reason, risk, owner and acceptor, or open a conflict; an accepted deferral is recorded in *Accepted Risks and Deferrals* with the provider as acceptor).
+4. **"Skip X" / exclusion / deferral requests**: rubric section 1 (record as `PROVIDER`, then run the four risk tests: if none is met it is an ordinary exclusion, so record it as the provider's decision, mark the affected rows `not applicable` (or `covered` for the in-scope part) citing it, and neither ask why nor mark a row `open`; if a test is met, ask for reason, risk, owner and acceptor, or open a conflict; an accepted deferral is recorded in *Accepted Risks and Deferrals* with the provider as acceptor).
 
 ### Reassess and report (replaces upstream step 9 detail)
 
@@ -97,6 +96,6 @@ recommend running the G1 workflow again. State that G1 approval is a human decis
 3. Every ID cited in the spec and checklist exists. Checklist counts equal the `[x]` lines. The G1 Record, the checklist summary, the Open Decisions and the markers agree.
 4. You changed only `spec.md` and the checklist. Planning feedback you addressed is cited by id; `plan.md` is untouched.
 5. Plain, direct language; no repeated text.
-6. You ran the gap sweep yourself and followed the source far enough to understand each requirements question you raised; what you found is in the spec, not only in this conversation; no behavior-affecting assumption is left parked; every label is a rubric label.
+6. You followed rubric section 2 yourself and followed the source far enough to understand each requirements question you raised; what you found is in the spec, not only in this conversation; no behavior-affecting assumption is left parked; every label is a rubric label.
 
 {CORE_TEMPLATE}

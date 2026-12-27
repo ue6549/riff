@@ -17,7 +17,7 @@ import time
 import uuid
 
 from . import policy as pol
-from . import scope
+from . import questions, scope
 from .common import Fail, Feature, git_path, notify
 
 DEFAULT_TIMEOUT = 3300  # seconds; the workflow step timeout must be larger so this watchdog fires first
@@ -213,7 +213,8 @@ def system_prompt(stage, feature, sid, run_id):
             "A deterministic workflow started this session. It owns progression and human approval; you never approve a gate and never create tags or commits. "
             "Write only the files the stage permits; runtime permissions deny other writes, and a denial is final (do not look for another way). "
             "Do not edit approval records, workflow state, skills, templates, scripts or product source. Do not run git commands that change state.\n%s"
-            % (stage, feature.id, feature.rel, sid, run_id, STAGE_PERSONA[stage]))
+            % (stage, feature.id, feature.rel, sid, run_id, STAGE_PERSONA[stage])
+            + ("\n\n" + questions.prompt_text() if stage in questions.STAGES else ""))
 
 
 FEEDBACK_INTRO = {
@@ -223,10 +224,16 @@ FEEDBACK_INTRO = {
 }
 
 
-def initial_prompt(stage, feature, description, feedback_text):
+PROBLEM_INTRO = "The workflow's script checks found this wrong or unfinished in the documents. Fix exactly this, then say so:"
+
+
+def initial_prompt(stage, feature, description, feedback_text, problems=()):
     extra = ("\n\n" + FEEDBACK_INTRO[stage] + "\n" + feedback_text) if feedback_text and stage in FEEDBACK_INTRO else ""
+    if problems:
+        extra += "\n\n" + PROBLEM_INTRO + "\n" + "\n".join("- " + p for p in problems[:12])
     if stage == "specify":
-        return "/speckit-specify %s\n\n(The feature %s is already initialized by the workflow; do not run create-new-feature. Fill its spec.md and requirements checklist.)" % (description, feature.id)
+        return ("/speckit-specify %s\n\n(The feature %s is already initialized by the workflow; do not run create-new-feature. Fill its spec.md and requirements checklist.)%s"
+                % (description, feature.id, extra))
     return "/speckit-%s (feature %s)%s" % (stage, feature.id, extra)
 
 
@@ -248,14 +255,14 @@ def guard_args(exe, settings_path, root, stage, feature, policy):
             "--strict-mcp-config", "--disallowedTools=" + ",".join(denied)]
 
 
-def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text):
+def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems=()):
     """The complete command for one governed session."""
     return guard_args(exe, settings_path, root, stage, feature, policy) + [
         "--session-id", sid, "--name", "riff-%s-%s" % (stage, feature.id), "--append-system-prompt", system_prompt(stage, feature, sid, run_id),
-        initial_prompt(stage, feature, description, feedback_text)]
+        initial_prompt(stage, feature, description, feedback_text, problems)]
 
 
-def launch(root, stage, feature, run_id, description="", feedback_text="", timeout=None, claude="claude"):
+def launch(root, stage, feature, run_id, description="", feedback_text="", timeout=None, claude="claude", problems=()):
     from .common import current_branch
     policy = pol.load_policy()
     if not sys.stdin.isatty():
@@ -283,7 +290,7 @@ def launch(root, stage, feature, run_id, description="", feedback_text="", timeo
     scope.save(root, sid, evidence)
     env = dict(os.environ, RIFF_ROOT=root, RIFF_STAGE=stage, RIFF_FEATURE=feature.id, RIFF_SESSION=sid, RIFF_RUN_ID=run_id,
                SPECIFY_FEATURE_DIRECTORY=feature.rel, SPECIFY_FEATURE_NO_PERSIST="1")
-    args = session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text)
+    args = session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems)
     state = {"reason": None}
     tty = open(tty_path, "w")
     tty.write("\n[riff] starting %s session | feature %s | workflow run %s | session %s (attempt %d). Type /exit when the agent says it is finished.\n" % (stage, feature.id, run_id, sid[:8], attempt))

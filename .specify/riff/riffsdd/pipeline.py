@@ -44,7 +44,7 @@ def _fingerprint(root, feature, target, feedback_ids):
 
 
 def _lines(entries):
-    return "; ".join("%s (%s)" % (e["id"], e["source"]) for e in entries)
+    return "; ".join("%s: %s (in %s)" % (e["id"], e["title"], e["source"]) for e in entries)
 
 
 def next_action(root, feature, run_id, revise=False):

@@ -14,8 +14,8 @@ KB entries are evidence written against `926d3d0`, not runtime proof.
 
 ### II. Requirements first
 Every change starts with a `spec.md` that has stable IDs (FR-/NFR-/AC-), observable acceptance criteria and explicit scope and
-exclusions. Each dimension of the [Requirements Readiness Rubric](../../docs/adlc/requirements-readiness.md) gets an applicability
-decision (`APPLICABLE` / `NOT_APPLICABLE` / `DEFERRED` / `CLARIFY`). The agent never invents product decisions; unanswered
+exclusions. Each of the 11 areas of the [Requirements Readiness Rubric](../../docs/adlc/requirements-readiness.md) gets a
+status (`covered` / `open` / `not applicable`). The agent never invents product decisions; unanswered
 consequential questions stay open and visible. Approved baseline contracts cannot be waived by a casual exclusion. iOS is the only
 supported native target; Android/Web parity is never assumed.
 

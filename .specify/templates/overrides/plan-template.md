@@ -64,7 +64,7 @@
 
 ## Cross-Cutting Design
 
-*One row per concern this change affects. Write "Not affected: <reason>" for the rest, or leave a concern out if the spec marks it NOT_APPLICABLE.*
+*One row per concern this change affects. Write "Not affected: <reason>" for the rest, or leave a concern out if the spec's Readiness table marks that area `not applicable`.*
 
 | Concern | Design (what changes and why it is safe) | Verified by (TP-nn) |
 |---|---|---|
@@ -129,7 +129,7 @@ Source files this change touches (Riff layout: `packages/rn-collection-view/{src
 
 - **Readiness result**: [DRAFT — NEEDS REVIEW | BLOCKED — REQUIREMENTS CLARIFICATION | READY FOR G2 REVIEW]. Reasons: [...]
 - **Verification plan**: [test-plan.md: every applicable FR/NFR/AC mapped, gaps and deferrals owned: yes/no]
-- **Open blockers**: [OPEN RF-nn; OPEN HD-nn; blocking TQ-nn; or none]
+- **Open blockers**: [OPEN RF-nn; OPEN HD-nn; blocking TQ-nn; or exactly `none`]
 - **Awaiting G2 decision**: [PROPOSED design decisions; accepted risks and deferrals]
 
 ## Revision History

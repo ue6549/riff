@@ -50,23 +50,19 @@ returns only its size.
 
 ## Requirements Readiness Assessment *(mandatory, G1 input)*
 
-| ID | Dimension | Applicability | Reason / decision | FR / NFR / AC refs |
-|---|---|---|---|---|
-| D01 | Purpose, domain, actors | APPLICABLE | one caller, one read | FR-001, AC-001 |
-| D02 | Functional paths | APPLICABLE | filled and never-used section | FR-001, FR-002, AC-001, AC-002 |
-| D03 | Data and API | APPLICABLE | one added method; existing methods unchanged | FR-001 |
-| D04 | Screen adaptability | NOT_APPLICABLE | the module draws nothing | - |
-| D05 | Localization and accessibility | NOT_APPLICABLE | returns a number to code, not text to a person | - |
-| D06 | Interaction | NOT_APPLICABLE | no gestures or scrolling | - |
-| D07 | Lifecycle and recovery | NOT_APPLICABLE | an in-memory object with no background work | - |
-| D08 | Concurrency and ownership | NOT_APPLICABLE | synchronous JavaScript on one thread; the caller owns the object | - |
-| D09 | Failure and error model | APPLICABLE | an unknown section is normal input, not an error | FR-002, AC-002 |
-| D10 | Network, storage, offline | NOT_APPLICABLE | nothing is stored or sent | - |
-| D11 | Performance and resources | NOT_APPLICABLE | reading one list's length; no budget requested | - |
-| D12 | Logging, telemetry, operability | NOT_APPLICABLE | no new instrumentation required | - |
-| D13 | Security, privacy, compliance | NOT_APPLICABLE | only the size of the caller's own data | - |
-| D14 | Compatibility and rollout | APPLICABLE | additive method; no existing behavior changes | FR-001 |
-| D15 | Verification strategy | APPLICABLE | unit tests with `node --test` | AC-001, AC-002 |
+| Area | Status | Requirements, open decision or reason |
+|---|---|---|
+| purpose | covered | FR-001, AC-001 (one caller, one read) |
+| behaviour | covered | FR-001, FR-002, AC-001, AC-002 (filled and never-used section) |
+| target | covered | FR-001 (the section the caller names) |
+| inputs | covered | FR-002, AC-002 (an unknown section is normal input, not an error) |
+| lifecycle | not applicable | an in-memory object with no background work |
+| threads | not applicable | synchronous JavaScript on one thread; the caller owns the object |
+| interaction | not applicable | the module draws nothing and has no gestures |
+| failures | not applicable | nothing can fail; no new instrumentation required |
+| performance | not applicable | reading one list's length; no limit requested |
+| compatibility | covered | FR-001 (one added method; existing methods unchanged) |
+| verification | covered | AC-001, AC-002 (unit tests with `node --test`) |
 
 ## Contract Conflicts
 

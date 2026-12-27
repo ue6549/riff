@@ -1,0 +1,13 @@
+{"areas": [
+  {"id": "purpose", "question": "Who needs this, what is wrong today, what does success look like, and what is out of scope?", "hints": "Library user, app's end user, maintainer"},
+  {"id": "behaviour", "question": "What does it do today? What should happen normally and at the edges?", "hints": "Empty, one, many, duplicate, insert, remove, move, repeated or cancelled calls; layout type; sizes estimated first and corrected later; container or inset changes"},
+  {"id": "target", "question": "Which instance or resource does it act on, and how is it chosen?", "hints": "Which list, section or data set; slot (a reused view) versus item; who supplies the ID; two, none or out of date"},
+  {"id": "inputs", "question": "What happens when an input is missing, unknown or invalid? Is there a fallback, and do we want it?", "hints": "Who sets the default; is it used by running code"},
+  {"id": "lifecycle", "question": "When does it exist, who owns it, and what ends it?", "hints": "Mount, unmount, recycling, before native is ready, app in the background, late callbacks"},
+  {"id": "threads", "question": "Which threads touch it, in what order, and how up to date must the answer be?", "hints": "JS, main and layout threads; data shared between them"},
+  {"id": "interaction", "question": "What does the user see and do while this happens?", "hints": "Scrolling, anchoring, sticky headers, rotation, gestures, screen reader, text size, right-to-left"},
+  {"id": "failures", "question": "What can fail, what does the caller see, and how would we diagnose it?", "hints": "Debug or release, JS/native boundary, logging, storage or network if used"},
+  {"id": "performance", "question": "Is there a speed or memory limit, and how is it measured?", "hints": "Frames while scrolling, large lists; never invent numbers"},
+  {"id": "compatibility", "question": "What must not change for existing users? Could it expose private data or let bad data from JS reach native code?", "hints": "Public API including new names and return values, defaults, codegen, rollback; iOS only"},
+  {"id": "verification", "question": "How will we know each behaviour is right?", "hints": "Expected result per case; C++ test, TypeScript test or manual device check"}
+]}

@@ -17,30 +17,6 @@
       "installed_at": "2026-12-25T12:38:02.681352+00:00",
       "updated_at": "2026-12-25T12:38:02.681564+00:00"
     },
-    "riff-g1": {
-      "name": "Riff G1: requirements approval",
-      "version": "0.2.0",
-      "description": "Specify (new) or clarify (re-entry), deterministic validation, checkpoint, human approval gate, approval record.",
-      "source": ".specify/riff/workflows/riff-g1.yml",
-      "installed_at": "2026-12-25T12:38:03.131616+00:00",
-      "updated_at": "2026-12-25T12:38:03.131809+00:00"
-    },
-    "riff-g2": {
-      "name": "Riff G2: technical plan and test plan approval",
-      "version": "0.3.0",
-      "description": "Verify G1 approval, planning session (only when the plan is not current), deterministic outcome, then the shared checkpoint and approval workflow. A blocked or draft plan is an outcome, not a failure.",
-      "source": ".specify/riff/workflows/riff-g2.yml",
-      "installed_at": "2026-12-25T12:38:03.560388+00:00",
-      "updated_at": "2026-12-25T12:38:03.560599+00:00"
-    },
-    "riff-g3": {
-      "name": "Riff G3: tasks and analysis approval",
-      "version": "0.1.0",
-      "description": "Verify G2 approval, task breakdown and independent analysis (each only when not current), deterministic outcome, then the shared checkpoint and approval workflow. A blocked or draft result is an outcome, not a failure.",
-      "source": ".specify/riff/workflows/riff-g3.yml",
-      "installed_at": "2026-12-25T12:38:03.987004+00:00",
-      "updated_at": "2026-12-25T12:38:03.987224+00:00"
-    },
     "riff-sdd": {
       "name": "Riff SDD through G3",
       "version": "0.3.0",
@@ -48,6 +24,30 @@
       "source": ".specify/riff/workflows/riff-sdd.yml",
       "installed_at": "2026-12-25T12:38:04.419714+00:00",
       "updated_at": "2026-12-25T12:38:04.419938+00:00"
+    },
+    "riff-g1": {
+      "name": "Riff G1: requirements approval",
+      "version": "0.2.0",
+      "description": "Specify (new) or clarify (re-entry), deterministic validation, checkpoint, human approval gate, approval record.",
+      "source": ".specify/riff/workflows/riff-g1.yml",
+      "installed_at": "2026-12-27T12:04:13.226500+00:00",
+      "updated_at": "2026-12-27T12:04:13.227055+00:00"
+    },
+    "riff-g2": {
+      "name": "Riff G2: technical plan and test plan approval",
+      "version": "0.3.0",
+      "description": "Verify G1 approval, planning session (only when the plan is not current), deterministic outcome, then the shared checkpoint and approval workflow. A blocked or draft plan is an outcome, not a failure.",
+      "source": ".specify/riff/workflows/riff-g2.yml",
+      "installed_at": "2026-12-27T12:04:13.641269+00:00",
+      "updated_at": "2026-12-27T12:04:13.641475+00:00"
+    },
+    "riff-g3": {
+      "name": "Riff G3: tasks and analysis approval",
+      "version": "0.1.0",
+      "description": "Verify G2 approval, task breakdown and independent analysis (each only when not current), deterministic outcome, then the shared checkpoint and approval workflow. A blocked or draft result is an outcome, not a failure.",
+      "source": ".specify/riff/workflows/riff-g3.yml",
+      "installed_at": "2026-12-27T12:04:14.056443+00:00",
+      "updated_at": "2026-12-27T12:04:14.056635+00:00"
     }
   }
 }

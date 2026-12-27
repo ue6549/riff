@@ -60,7 +60,7 @@ steps:
     then:
       - id: supersede-gate
         type: gate
-        message: "G1 is already approved for {{ steps.init.output.data.feature_id }}. Re-entering G1 supersedes the G1 approval and any G2 approval that depends on it. Tags are renamed to riff/superseded/..., nothing is deleted and no file is changed. Continue?"
+        message: "G1 (requirements) is already approved for {{ steps.init.output.data.feature_id }}. Re-entering G1 supersedes the G1 approval and any G2 (design and test plan) approval that depends on it. Tags are renamed to riff/superseded/..., nothing is deleted and no file is changed. Continue?"
         options: [proceed, reject]
         on_reject: skip
       - id: supersede-check

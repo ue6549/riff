@@ -22,7 +22,7 @@ The short name and the description are separate inputs. The feature id (`NNN-sho
 
 **Outcomes that are not approvals.** A stage that ends *blocked* (it needs an answer from an earlier stage) or *draft* finishes as `completed` and prints what is open and the next command; the composed workflow takes that step itself, after asking you. A run only *fails* for a tooling or safety problem, a gate you rejected, or a pause you chose.
 
-**Ending a session.** Type `/exit` when the agent says it is finished. If work remains in Clarify, Plan, Tasks or Analyze, the terminal asks: `1` another session now, `2` pause (the run fails on purpose; `resume` starts a new session of that stage). In the composed workflow, going back to an earlier stage because of feedback asks `continue` or `pause` first. Closing the terminal or killing the workflow stops the agent tree and leaves the run "running": `resume` refuses it, so run the composed workflow again with `feature=<id>`; it works out where to continue. Files are never reverted. Each session prints the feature id, the workflow run id and the session id.
+**Ending a session.** Type `/exit` when the agent says it is finished. If a check fails or work remains in Clarify, Plan, Tasks or Analyze, the terminal asks: `1` fix it now in a new session, `2` pause (see *When something stops*). In the composed workflow, going back to an earlier stage because of feedback asks `continue` or `pause` first. Closing the terminal or killing the workflow stops the agent tree and leaves the run "running": `resume` refuses it, so run the composed workflow again with `feature=<id>`; it works out where to continue. Files are never reverted. Each session prints the feature id, the workflow run id and the session id.
 
 ## What happens in each stage
 
@@ -40,11 +40,18 @@ The short name and the description are separate inputs. The feature id (`NNN-sho
 1. **Sessions.** Normal Claude Code interaction. Approve or deny tool permissions as you always do. A denied write stays denied.
 2. **Supersede** (only when an approval already exists). A gate says which approvals are renamed to `riff/superseded/...`. Nothing is deleted and no file changes.
 3. **Authorize the checkpoint commit.** The gate lists the branch, the commit message, the files that will be committed and your other local changes that are *not* included. This is not the approval.
-4. **Approve or reject.** Review the files at that commit first. Only you can answer: no agent or input can.
+4. **Approve or reject.** Review the files at that commit first. At G1 (requirements) the screen lists every assumption and agent suggestion nobody has confirmed, with what goes wrong if it is false, then each confirmed one in one line with the name and date. At G2 (design and test plan) it lists the plan's assumptions that are not marked Verified. Only you can answer: no agent or input can.
 
 ## When something stops
 
-**When a clarification (or draft-planning) session ends with work left**, the workflow asks on the terminal: `1` starts another session in the same run, `2` pauses. `resume` repeats only the failed step: after a pause that is the session; after `G1 is not ready for review` it is only the readiness check, which fails again until the open items are resolved, so use the `riff-g1 --input feature=<id>` command it prints.
+**When a Clarify, Plan, Tasks or Analyze session ends and a check fails, or work is left**, the terminal shows what is wrong and asks:
+
+1. **Fix it now:** a new session in the same run, told exactly this in its opening message.
+2. **Pause:** the run stops and prints what is wrong and the command `specify workflow resume <run_id>`. Resuming checks the documents again and tells the new session what is wrong then.
+
+If the same thing is still there after a session that changed no document, the run stops without asking again (`the same problem came back and nothing changed`).
+A **Specify** session does not ask: the run stops, prints the problem and the `riff-g1 --input feature=<id>` command, and the next session is told what is wrong.
+A failed session, or a change outside what the stage may write, stops at once as before. After `G1 is not ready for review`, `resume` only repeats the readiness check, so use the `riff-g1 --input feature=<id>` command it prints.
 
 Every failure prints `RIFF CHECK FAILED: <title>`, the reason, the affected files and the next action. Nothing is reverted, restored or deleted for you.
 `resume` repeats the failed step only (a check, or a session that crashed). To work with the agent again, run the stage command again: that opens a **new** session on the existing files.
@@ -54,12 +61,14 @@ Every failure prints `RIFF CHECK FAILED: <title>`, the reason, the affected file
 | `new feature name invalid` / `description missing` | Inputs for a new feature are wrong | Use a lowercase-hyphen name and a description |
 | `unsafe branch` | On `main`/`master` or detached | `git switch -c <name>`, run again |
 | `no terminal` | Not run from an interactive terminal | Run from a terminal |
-| `<stage> session did not leave a usable ...` | A file is missing, the template is untouched, there is no recognizable `Readiness result` line, or a control record is unreadable (an RF status, a duplicated result line) | Fix what is listed, then `specify workflow resume <run_id>`; or run the stage command for a fresh session |
+| `<stage> session did not leave a usable ...` | A file is missing, the template is untouched, there is no recognizable `Readiness result` line, or a record the script reads cannot be read (see the next row). Seen after a Specify session or in the check that follows a stage | Run the command it prints: the next session is told the problem. Or fix it by hand and `specify workflow resume <run_id>` |
+| A message naming a line, such as `line 80: conflict CON-001 has status ''` | The script reads a few records and stops when it cannot: a conflict status other than OPEN, DECIDED, G1-CONFIRMED or WITHDRAWN; a table row whose ID is not a plain code; a missing `Open Decisions` or `Contract Conflicts` section; an `Open blockers` line that is neither `none` nor a list; a feedback heading it cannot read; a human decision `WITHDRAWN` without a reason | Fix the named line, or choose `1` so a session fixes it |
 | `changes outside the stage's permitted scope` | A file outside the stage's allowlist changed, or git state moved | `git status` / `git diff`; undo the unintended change yourself; then resume or re-run |
-| `paused by you` | A clarification or planning session ended with work left and you chose to pause at the question | `specify workflow resume <run_id>` starts a new session of the same stage on the current files (this is the failed step, so it is the one repeated) |
+| `paused by you` | A check failed or work was left, and you chose to pause at the question | `specify workflow resume <run_id>` starts a new session of the same stage; it is told what is wrong at that time |
+| `the same problem came back and nothing changed` | A session ran, changed no document, and the same thing is still there | Fix it by hand or decide what is needed, then `specify workflow resume <run_id>` |
 | (terminal closed, `kill`, Ctrl-C of the workflow) | The workflow process died. Its run stays "running" and `specify workflow resume` says `Cannot resume ... status 'running'`. The agent tree is stopped, your files are untouched | Run the stage again on the existing feature: `specify workflow run riff-g1 --input feature=<id>` (or `riff-g2`). Do not use `new_feature_name` again: it would create a second feature. For a Specify session that died before writing anything, add `--input description="..."` |
 | `session was terminated` | Timeout (default 55 min, `RIFF_SESSION_TIMEOUT` seconds), signal, or the workflow died. The whole agent process tree was stopped | `specify workflow resume <run_id>` starts a fresh session |
-| `G1 is not ready for review` | Open decisions or conflicts, unchecked items, or a contradictory G1 Record | Run `riff-g1` again; clarification works on them |
+| `G1 is not ready for review` | Open decisions or conflicts, unchecked items, a Readiness area still `open` (unless its open decisions were accepted as risks), or a contradictory G1 Record | Run `riff-g1` again; clarification works on them |
 | `planning feedback is still unanswered` | `plan.md` has an open requirements question and the spec has no `- RF-nn answered:` line for it in Clarifications | `riff-g1 --input feature=<id> --input revise=true`; clarification finds the question itself |
 | `planning is blocked by requirements feedback` / `Tasks are blocked by upstream feedback` / `Analysis found material issues` | A stage recorded feedback (`RF-nn`, `TF-nn`, `AF-nn`) that an earlier stage must settle. This is an outcome: the stage workflow completed and printed the next command | Run `riff-sdd --input feature=<id>`: it goes to the earliest stage that owns the feedback (after asking you) and then repeats what changed. Or run the printed command yourself |
 | `the task list is stale` / `the analysis is stale` | An artifact the tasks or analysis were produced from (or the file itself) changed afterwards | Run `riff-g3 --input feature=<id>`: Tasks and Analyze run again only where their inputs changed (`--input revise=true` forces a tasks session) |
@@ -122,7 +131,7 @@ git clone git@github.com:ue6549/riff.git && cd riff && git checkout chore/specki
 export PATH="$HOME/.local/bin:$PATH"
 specify version                     # must say 1.5.1; do not upgrade as part of feature work. If it does not:
 #   uv tool install --force specify-cli --from git+https://github.com/github/spec-kit.git@v1.5.1
-specify preset list                 # riff-requirements 0.4.0, riff-design 0.4.0, riff-delivery 0.1.0
+specify preset list                 # riff-requirements 0.5.0, riff-design 0.4.0, riff-delivery 0.1.0
 specify workflow list               # riff-g1, riff-g2, riff-g3, riff-sdd, riff-approval
 python3 .specify/riff/tests/run_all.py --quick    # about 2 minutes, deterministic checks only
 ```

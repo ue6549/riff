@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 
-from . import approval, hook, launch, stages, validate
+from . import approval, assumptions, explain, hook, launch, stages, validate
 from . import policy as pol
 from .common import Fail, Feature, dumps, notify, repo_root, report_failure
 
@@ -14,6 +13,21 @@ from .common import Fail, Feature, dumps, notify, repo_root, report_failure
 def _feature(root, args):
     fid = args.feature or os.environ.get("RIFF_FEATURE_ID", "")
     return Feature(root, fid)
+
+
+def _say(root, feature_id):
+    """Prints a message with the meaning of every short code in it."""
+    say = explain.for_feature(root, feature_id)
+    return lambda text: notify(say(text))
+
+
+def _summary(info):
+    """The non-empty facts of a check, on one line."""
+    parts = []
+    for key, value in info.items():
+        if key != "advisory" and value not in (None, "", [], {}):
+            parts.append("%s: %s" % (key.replace("_", " "), "; ".join(" ".join(map(str, v)) if isinstance(v, (tuple, list)) else str(v) for v in value) if isinstance(value, list) else value))
+    return ", ".join(parts)
 
 
 def _run_id():
@@ -92,7 +106,9 @@ def run(argv=None):
         route = {"g1": stages.route_g1, "g2": stages.route_g2, "g3": stages.route_g3}[args.gate]
         print(dumps(route(root, _feature(root, args), revise=_revise())))
     elif args.cmd == "final":
-        result = stages.final_outcome(root, _feature(root, args), args.gate)
+        feature = _feature(root, args)
+        result = stages.final_outcome(root, feature, args.gate)
+        result["message"] = explain.for_feature(root, feature.id)(result["message"])
         notify("riff: %s" % result["message"])
         print(dumps({k: v for k, v in result.items() if k != "info"}))
     elif args.cmd == "halt":
@@ -105,34 +121,24 @@ def run(argv=None):
         if missing:
             raise Fail("the composed workflow ended before every gate was approved", "not approved: %s (the iteration limit was reached, or the run was stopped)" % ", ".join(missing), None,
                        "Run `specify workflow run riff-sdd --input feature=%s` again; it continues from the current state." % feature.id)
-        notify("riff: %s is approved through G3." % feature.id)
+        _say(root, feature.id)("riff: %s is approved through G3." % feature.id)
     elif args.cmd == "next":
         feature = _feature(root, args)
         from . import pipeline
         result = pipeline.next_action(root, feature, _run_id(), revise=_revise())
-        notify("riff: next step for %s: %s (%s)" % (feature.id, result["target"].upper(), result["message"]))
+        say = explain.for_feature(root, feature.id)  # these two texts are shown again at the workflow's confirm gate
+        result["message"], result["feedback"] = say(result["message"]), say(result["feedback"])
+        notify("riff: next step for %s: %s: %s" % (feature.id, result["target"].upper(), result["message"]))
         print(dumps(result))
     elif args.cmd == "launch":
-        feature = _feature(root, args)
-        text = stages.feedback_for(root, feature, args.stage)  # computed once: later sessions of this run are handed the same findings
-        while True:
-            launch.launch(root, args.stage, feature, _run_id(), env.get("RIFF_DESCRIPTION", ""), text)
-            if args.stage == "specify":
-                break
-            stages.post_session(root, feature, _run_id(), args.stage)  # a failed session or scope violation stops here, as before
-            reasons = stages.incomplete(root, feature, args.stage)
-            if not reasons:
-                break
-            text = (text or "") + "\n\nThe workflow's script checks found this incomplete after the previous session (fix exactly this, then say so):\n" + "\n".join("- " + r for r in reasons[:6])
-            if not stages.ask_continue(args.stage, reasons):
-                raise Fail("paused by you", "the %s session ended with work left: %s" % (args.stage, "; ".join(reasons[:4])), None,
-                           "Nothing was changed or restored. `specify workflow resume %s` starts a new %s session on the current files (fix anything by hand first if you wish)." % (_run_id(), args.stage))
+        stages.run_sessions(root, _feature(root, args), args.stage, _run_id(), env.get("RIFF_DESCRIPTION", ""))
     elif args.cmd == "post-session":
         feature = _feature(root, args)
         res = stages.post_session(root, feature, _run_id(), args.stage)
-        notify("riff: %s session checks passed (%s)" % (args.stage, json.dumps({k: v for k, v in res["info"].items() if k != "advisory"})[:200]))
+        say = _say(root, feature.id)
+        say("riff: %s session checks passed (%s)" % (args.stage, _summary(res["info"])[:400]))
         for line in res["info"].get("advisory", []):
-            notify("riff advisory (not blocking): " + line[:300])
+            say("riff advisory (not blocking): " + line[:300])
     elif args.cmd == "validate":
         feature = _feature(root, args)
         if args.gate == "g1":
@@ -149,21 +155,25 @@ def run(argv=None):
     elif args.cmd == "gate-ready":
         feature = _feature(root, args)
         info = stages.gate_ready(root, feature, args.gate)
-        notify("riff: %s entry checks passed: %s" % (args.gate.upper(), json.dumps(info)[:300]))
+        _say(root, feature.id)("riff: %s entry checks passed (%s)" % (args.gate.upper(), _summary(info)[:400]))
     elif args.cmd == "checkpoint-plan":
         feature = _feature(root, args)
         stages.gate_ready(root, feature, args.gate)
-        print(approval.render_plan(approval.checkpoint_plan(root, feature, args.gate, policy), args.gate, feature))
+        say = explain.for_feature(root, feature.id)
+        print(say(approval.render_plan(approval.checkpoint_plan(root, feature, args.gate, policy), args.gate, feature)))
         if args.gate == "g3":
             _r, ainfo = validate.validate_analysis(feature, strict=False)
             if ainfo.get("open_advisory"):
                 print("  Advisory analysis findings still open (they do not block G3; you approve them as they stand): "
-                      + "; ".join("%s %s" % (i, t) for i, t, _s in ainfo["open_advisory"]))
+                      + "; ".join("%s: %s" % (i, t) for i, t, _s in ainfo["open_advisory"]))
     elif args.cmd == "checkpoint":
         feature = _feature(root, args)
         stages.gate_ready(root, feature, args.gate)
         record = approval.make_checkpoint(root, feature, args.gate, policy, _run_id())
-        print("checkpoint commit %s for %s %s" % (record["commit"][:10], args.gate.upper(), feature.id))
+        print(explain.for_feature(root, feature.id)("checkpoint commit %s for %s %s" % (record["commit"][:10], args.gate.upper(), feature.id)))
+        listed = assumptions.for_gate(feature, args.gate)  # this output is part of the approval screen
+        if listed:
+            print(listed)
     elif args.cmd == "approve":
         feature = _feature(root, args)
         stages.gate_ready(root, feature, args.gate)
@@ -191,4 +201,8 @@ def main(argv=None):
     try:
         return run(argv)
     except Fail as fail:
-        return report_failure(fail)
+        try:
+            say = explain.for_feature(repo_root(), os.environ.get("RIFF_FEATURE_ID", ""))
+        except Fail:
+            say = str
+        return report_failure(fail, say)

@@ -103,7 +103,7 @@ class G3Workflow(Base):
         out = self.run_ok(G3, [])
         self.assertEqual(self.stage_list(), ["tasks", "analyze"])
         self.assertEqual(self.gates(), ["g1", "g2"])
-        self.assertIn("AF-01 (design)", out)
+        self.assertRegex(out, r"AF-01: [^\n]+ \(for design\)")
         self.never_started("approval-workflow")
 
     def test_advisory_findings_do_not_block_and_are_shown_at_the_gate(self):
@@ -191,22 +191,23 @@ class G3Workflow(Base):
         self.r.write("specs/%s/plan.md" % FID, read(self.spec_dir("plan.md")) + "\nedited after approval\n")
         out, code = self.r.run(G3, [])
         self.assertNotEqual(code, 0)
-        self.assertIn("G2 approval is not valid", out)
+        self.assertIn("G2 (design and test plan) approval is not valid", out)
         self.assertEqual(self.r.sessions(), [])
         self.r.git("checkout", "--", ".")  # discard the edit in the disposable repo only
         approval.invalidate(self.r.root, self.f, "g2", self.p)
         out, code = self.r.run(G3, [])
-        self.assertIn("G2 is not approved", out)
+        self.assertIn("G2 (design and test plan) is not approved", out)
         self.assertEqual(self.r.sessions(), [])
 
     def test_missing_unreadable_or_empty_outputs_fail_the_session_check(self):
-        for mode, needle in (("noop", "MISSING_ARTIFACT"), ("tasks-bad-outcome", "NO_OUTCOME")):
+        for mode, needle in (("noop", "tasks.md is missing or empty"), ("tasks-bad-outcome", "no recognizable result")):
             self.r.cleanup()
             self.setUp()
             self.prime_g2()
             self.r.set_modes(tasks=mode)
-            out, code = self.r.run(G3, [])
+            out, code = self.r.run(G3, ["2"])  # asked to fix it now or pause: pause
             self.assertNotEqual(code, 0, mode)
+            self.assertIn("a check failed", out)
             self.assertIn(needle, out)
             self.assertIn("specify workflow resume", out)
             self.never_started("analyze-session")
@@ -349,8 +350,9 @@ class Composed(Base):
         self.r.set_modes(plan="plan-blocked", clarify="clarify-answer-all")  # the plan keeps RF-01 OPEN after the spec answered it
         out, code = self.r.run(SDD, ["1"] * 8, timeout=300)
         self.assertNotEqual(code, 0)
-        self.assertIn("answered feedback was left open", out)
+        self.assertIn("yet still OPEN in plan.md", out)
         self.assertIn("never reuse an id", out)
+        self.assertIn("the same problem came back and nothing changed", out)
 
     def test_rejection_at_a_gate_stops_the_composed_run_and_the_next_run_resumes_from_state(self):
         out, code = self.r.run(SDD, ["1", "2"])  # reject G1 approval

@@ -19,6 +19,7 @@ class Fail(Exception):
         self.reason = reason
         self.affected = list(affected or [])
         self.next_action = next_action
+        self.problems = []  # set when the cause is what a document says: a new session can be told exactly this
 
     def render(self):
         lines = ["RIFF CHECK FAILED: " + self.title, "  Reason: " + self.reason]
@@ -40,8 +41,8 @@ def notify(text):
         pass  # no controlling terminal (CI, tests): stderr and the run record still hold the text
 
 
-def report_failure(fail):
-    notify(fail.render())
+def report_failure(fail, say=str):
+    notify(say(fail.render()))
     return 1
 
 

@@ -126,7 +126,7 @@ class WF(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertEqual(self.r.step_status()["specify-check"], "failed")
         self.assertIn("TEMPLATE_UNTOUCHED", out)
-        self.assertIn("specify workflow resume", out)
+        self.assertIn("specify workflow run riff-g1 --input feature=%s" % FID, out)  # a specify session stops; this command starts the next one
         self.never_started("route-2", "ready", "checkpoint-plan", "checkpoint")
         self.assertEqual(self.r.tags(), [])
 
@@ -309,7 +309,7 @@ class WF(unittest.TestCase):
         self.r.write("specs/%s/spec.md" % FID, spec(ready=True, od_status="OPEN"))
         out, code = self.r.run(["resume", run_id], ["1"])
         self.assertNotEqual(code, 0)
-        self.assertIn("OD-001 is OPEN", out)
+        self.assertIn("OD-001 (Which default?) is OPEN", out)
         self.assertEqual(self.r.tags(), [])
         self.assertNotIn("checkpoint(g1)", self.commits()[0])
 
@@ -327,7 +327,7 @@ class WF(unittest.TestCase):
         self.r.g1_files(approval_line="\n- **Approval**: APPROVED (Someone, 2026-01-01)")
         out, code = self.r.run(G2, [])
         self.assertNotEqual(code, 0)
-        self.assertIn("G1 is not approved", out)
+        self.assertIn("G1 (requirements) is not approved", out)
         self.assertEqual(self.r.sessions(), [])
 
     def test_reentry_supersedes_existing_approval_only_after_confirmation(self):
@@ -450,7 +450,7 @@ class WF(unittest.TestCase):
         self.r.g1_files()
         out, code = self.r.run(G2, [])
         self.assertNotEqual(code, 0)
-        self.assertIn("G1 is not approved", out)
+        self.assertIn("G1 (requirements) is not approved", out)
         self.assertIn("riff-g1", out)
         self.assertEqual(self.r.sessions(), [])
         self.never_started("plan-session")
@@ -491,7 +491,7 @@ class WF(unittest.TestCase):
             approval.invalidate(self.r.root, f, "g1", self.p)
         out, code = self.r.run(G2, ["1", "1"], actions=[(r"REVIEW g2", invalidate)])
         self.assertNotEqual(code, 0)
-        self.assertIn("G1 is not approved", out)
+        self.assertIn("G1 (requirements) is not approved", out)
         self.assertNotIn("riff/approval/%s/g2" % FID, self.r.tags())
 
     def test_composed_workflow_reuses_the_stage_workflows_and_adds_no_checks_of_its_own(self):
@@ -592,7 +592,7 @@ class WF(unittest.TestCase):
             handle.write("\nedited after approval\n")
         code, out = self.cli("approve", "g2")
         self.assertNotEqual(code, 0)
-        self.assertIn("G1 approval is not valid", out)
+        self.assertIn("G1 (requirements) approval is not valid", out)
         self.assertEqual(self.tag_kinds(), ["approval/g1"])
 
 

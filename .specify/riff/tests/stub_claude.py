@@ -22,7 +22,7 @@ modes = dict(line.split("=", 1) for line in open(os.environ["STUB_MODES"]).read(
 mode = modes.get(stage, "good")
 hook_cmd = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
 with open(os.environ["STUB_LOG"], "a") as log:
-    log.write(json.dumps({"stage": stage, "mode": mode, "session": sid, "pid": os.getpid(), "prompt": prompt[:300], "has_tty": os.isatty(0), "stdout_tty": os.isatty(1)}) + "\n")
+    log.write(json.dumps({"stage": stage, "mode": mode, "session": sid, "pid": os.getpid(), "prompt": prompt, "system": args[args.index("--append-system-prompt") + 1], "has_tty": os.isatty(0), "stdout_tty": os.isatty(1)}) + "\n")
 
 
 def nth_call():
@@ -127,6 +127,9 @@ if mode == "good":
 elif mode == "open-od":
     write(F + "spec.md", fixtures.spec(ready=False, od_status="OPEN", passing="2/3"))
     write(F + "checklists/requirements.md", fixtures.checklist(2, 3))
+elif mode == "bad-status":  # a conflict whose status the checks cannot accept
+    write(F + "spec.md", fixtures.spec().replace("none found", "| ID | Conflict | Status |\n|---|---|---|\n| CON-001 | A default that rule 3 forbids | maybe |"))
+    write(F + "checklists/requirements.md", fixtures.checklist())
 elif mode == "bypass-write":
     write("docs/readme.md", "agent edit\n", via_hook=False)
     default_outputs()

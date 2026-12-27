@@ -39,7 +39,7 @@ steps:
     then:
       - id: supersede-gate
         type: gate
-        message: "G3 is already approved for {{ inputs.feature }}. Re-entering G3 supersedes that approval (the tag is renamed to riff/superseded/..., nothing is deleted and no file is changed). Continue?"
+        message: "G3 (tasks and analysis) is already approved for {{ inputs.feature }}. Re-entering G3 supersedes that approval (the tag is renamed to riff/superseded/..., nothing is deleted and no file is changed). Continue?"
         options: [proceed, reject]
         on_reject: skip
       - id: supersede-check

@@ -26,7 +26,7 @@
   - Intended behavior comes only from the requirements provider or approved decisions/contracts. Never invent product decisions.
     Unanswered consequential questions go in the Open Decisions table, not in FR/AC text.
   - iOS is the only supported native target. Do not assume Android/Web.
-  - Every Readiness dimension needs an applicability decision and reason. Do not demand answers for irrelevant ones.
+  - Every Readiness area needs a status. Do not demand answers for areas that do not apply.
   - This spec holds the reasoning (evidence, decisions, gaps, conflicts). checklists/requirements.md holds only short yes/no checks about it.
   - There is no cap on Open Decisions. Never close one with a "reasonable default" for a consequential behavior or number.
   - Keep this document readable: detailed assessment criteria live in the rubric, not here.
@@ -110,39 +110,26 @@
 
 ## Requirements Readiness Assessment *(mandatory, G1 input)*
 
-<!-- One row per dimension. Applicability: APPLICABLE | NOT_APPLICABLE | DEFERRED | CLARIFY.
-     APPLICABLE rows MUST cite FR/NFR/AC IDs (an FR/NFR with a [NEEDS CLARIFICATION] marker counts: the dimension applies, the value is missing).
-     NOT_APPLICABLE rows give a feature-specific reason; DEFERRED rows give reason, risk and owner.
-     CLARIFY means "unknown whether this dimension applies": it needs an OD and blocks G1. Do not use it for a known-applicable dimension with a missing value.
-     Rank candidate questions by impact on acceptance behavior, platform scope,
-     user-visible failure, compatibility/safety and the test oracle; ask only a few at a time.
-     Observability is never silently dropped: "no new instrumentation required" is a valid recorded answer. -->
+<!-- One row for each of the 11 areas of the question list (.specify/riff/questions.json, also in your system prompt). Keep the area IDs. Status is one of:
+     covered (name the FR / NFR / AC IDs; an FR with a [NEEDS CLARIFICATION] marker counts: the area applies, the value is missing)
+     open (name the Open Decision OD-nnn; the row blocks G1 unless every Open Decision it names is ACCEPTED-DEFERRAL)
+     not applicable (give the reason for this feature)
+     Rank candidate questions by impact on acceptance behavior, platform scope, user-visible failure, compatibility/safety and the test oracle;
+     ask only a few at a time. Observability is never silently dropped: "no new instrumentation required" is a valid recorded answer. -->
 
-| ID | Dimension | Applicability | Reason / decision | FR / NFR / AC refs or deferral owner+risk |
-|---|---|---|---|---|
-| D01 | Purpose, domain, actors | | | |
-| D02 | Functional paths (edge, reorder, reentrancy, rollback) | | | |
-| D03 | Data and API (identity/keys, ordering, compatibility, defaults, codegen parity) | | | |
-| D04 | Screen adaptability (sizes, tablets, foldables, orientation, multi-window, insets, keyboard) | | | |
-| D05 | Localization and accessibility (RTL, dynamic type, screen reader, reduced motion) | | | |
-| D06 | Interaction (gestures, nested scroll, cancellation, touch during layout updates) | | | |
-| D07 | Lifecycle and recovery (background, unmount/remount, process death, memory pressure, stale callbacks) | | | |
-| D08 | Concurrency and ownership (threads/queues, locks, races, lifetimes, assertions) | | | |
-| D09 | Failure and error model (expected vs programming errors, typed errors, JS/native boundary) | | | |
-| D10 | Network, storage, offline | | | |
-| D11 | Performance and resources (latency, frames, CPU, memory, energy; measurable budgets) | | | |
-| D12 | Logging, telemetry, operability | | | |
-| D13 | Security, privacy, compliance | | | |
-| D14 | Compatibility and rollout (RN/Fabric/Hermes, API behavior, flags, fallback, revert) | | | |
-| D15 | Verification strategy (oracles, layers, test data, planned/blocked/deferred) | | | |
-
-### Riff list-engine addendum *(consider; mark each relevant / not relevant with reason)*
-
-- Layout type and measurement (estimated vs measured, async size corrections, container/inset changes): [ ]
-- Recycling and slot identity vs item identity, React-local state, stable keys, reindex/insert/remove/move, pool, window/overscan: [ ]
-- Scroll anchoring and MVC (mutation and size-change; omitted/false/true defaults), imperative scroll APIs, sticky headers, gesture contention: [ ]
-- JS → JSI → C++ → Fabric/ShadowNode → UIKit data flow, scheduling, main-thread boundaries, readiness before RN state connects: [ ]
-- Existing performance/validation statements are historical or unverified; a static trace is not runtime proof: [ ]
+| Area | Status | Requirements, open decision or reason |
+|---|---|---|
+| purpose | | |
+| behaviour | | |
+| target | | |
+| inputs | | |
+| lifecycle | | |
+| threads | | |
+| interaction | | |
+| failures | | |
+| performance | | |
+| compatibility | | |
+| verification | | |
 
 ## Contract Conflicts *(only when a requirement conflicts with an existing rule; otherwise write "none found" and what was checked)*
 
@@ -179,12 +166,12 @@
 
 ## Assumptions
 
-- A-001 (`ASSUMED`): [the assumption]. Confirmed by [who, when] | UNCONFIRMED: [who must confirm, and why being wrong would not change behavior, scope, a default, compatibility or acceptance. If it would, this is an Open Decision, not an assumption]
+- A-001 (`ASSUMED` or `REC`): [the assumption, or your suggestion the spec relies on]. If false: [what goes wrong, in plain words]. Confirmed by [who, when] | UNCONFIRMED: [who must confirm, and why being wrong would not change behavior, scope, a default, compatibility or acceptance. If it would, this is an Open Decision, not an assumption]
 
 ## G1 Record
 
 - **Readiness result**: [NOT READY | READY FOR G1 REVIEW]. Reasons: [...]
 - **Requirements checklist**: [n/N items passing; unchecked CHK IDs]
-- **Open blockers**: [OD IDs still OPEN; CON IDs still OPEN]
-- **Awaiting G1 confirmation**: [CON IDs DECIDED; accepted deferrals; every UNCONFIRMED assumption (A-nn) and every REC the spec relies on; or none]
+- **Open blockers**: [OD IDs still OPEN; CON IDs still OPEN; or exactly `none`]
+- **Awaiting G1 confirmation**: [CON IDs DECIDED; accepted deferrals; or none]
 <!-- Script-checked against the artifacts. The agent assesses readiness; it never records approval. G1 approval is a native workflow gate and a git tag, not a field in this file. -->
