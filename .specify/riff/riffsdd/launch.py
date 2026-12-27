@@ -208,12 +208,20 @@ STAGE_PERSONA = {
 }
 
 
+APPROVAL_RULE = "Never write an Approval line or field into any document: approval is recorded only by the workflow."
+WRITING_RULE = ("WRITING. Write for a smart reader who is new to this work and whose first language is not English. Use everyday words and short, "
+                "complete sentences. Explain technical words. When you ask me to decide, give a small example and say what each option means. "
+                "The first time you mention an ID in a message or section, give its meaning: `OD-003 (what an empty list shows)`. End your final "
+                "message with a list of every ID you mentioned and its one-line meaning. Never ask me about an ID without explaining it.")
+
+
 def system_prompt(stage, feature, sid, run_id):
     return ("RIFF GOVERNED SESSION. Stage: %s. Feature: %s (directory %s). Session id: %s. Workflow run: %s.\n"
             "A deterministic workflow started this session. It owns progression and human approval; you never approve a gate and never create tags or commits. "
             "Write only the files the stage permits; runtime permissions deny other writes, and a denial is final (do not look for another way). "
-            "Do not edit approval records, workflow state, skills, templates, scripts or product source. Do not run git commands that change state.\n%s"
-            % (stage, feature.id, feature.rel, sid, run_id, STAGE_PERSONA[stage])
+            "Do not edit approval records, workflow state, skills, templates, scripts or product source. Do not run git commands that change state. "
+            "%s\n%s\n\n%s"
+            % (stage, feature.id, feature.rel, sid, run_id, APPROVAL_RULE, STAGE_PERSONA[stage], WRITING_RULE)
             + ("\n\n" + questions.prompt_text() if stage in questions.STAGES else ""))
 
 

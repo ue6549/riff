@@ -1,10 +1,10 @@
-"""What an approval screen shows before the developer approves: assumptions and agent suggestions, unconfirmed and confirmed (G1),
-and the plan's assumptions that are not proven (G2). A line that cannot be read is shown as written, never dropped."""
+"""What an approval screen shows before the developer approves: postponed decisions, assumptions and agent suggestions, unconfirmed and
+confirmed (G1), and the plan's assumptions that are not proven (G2). A line that cannot be read is shown as written, never dropped."""
 from __future__ import annotations
 
 import re
 
-from . import docs
+from . import docs, validate
 
 WIDTH = 110
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # document text must not be able to redraw the approval screen
@@ -44,6 +44,24 @@ def _entries(numbered):
         else:
             out.append((number, _BULLET.sub("", line).strip()))
             open_entry = not line.lstrip().startswith("|")
+    return out
+
+
+def deferral_lines(text):
+    """One line for each postponed decision the approval accepts: the question, who accepted it and when."""
+    body = docs.uncomment(text)
+    rows, out = validate.deferrals(body), []
+    for decision in docs.register_rows(docs.section_lines(body, "Open Decisions"), "OD")[0]:
+        if not (decision["status"] or "").upper().startswith("ACCEPTED"):
+            continue
+        question = " ".join(_CONTROL.sub(" ", next((v for k, v in decision["cells"].items() if k.startswith("question")), "")).split())
+        if len(question) > 80:
+            question = question[:80].rsplit(" ", 1)[0] + " ..."
+        for _number, cells in rows.get(decision["id"], []):
+            who, when = [" ".join(_CONTROL.sub(" ", docs.plain(validate._cell(cells, name))).split()) for name in ("accepted by", "date")]
+            out.append("    %s: %s [accepted by %s, %s]" % (decision["id"], question, who[:30], when[:30]))
+    if out:
+        out.insert(0, "POSTPONED. Approving the specification accepts that these stay unanswered:")
     return out
 
 
@@ -132,5 +150,5 @@ def plan_lines(text):
 
 
 def for_gate(feature, gate):
-    name, lines = {"g1": ("spec.md", spec_lines), "g2": ("plan.md", plan_lines)}.get(gate, (None, None))
-    return "\n".join(lines(docs.read_text(feature.path(name)))) if name else ""
+    name, parts = {"g1": ("spec.md", (deferral_lines, spec_lines)), "g2": ("plan.md", (plan_lines,))}.get(gate, (None, ()))
+    return "\n".join(line for part in parts for line in part(docs.read_text(feature.path(name))))

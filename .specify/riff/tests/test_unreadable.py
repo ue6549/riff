@@ -6,7 +6,7 @@ from riffsdd import docs, questions, validate
 
 SPEC = "specs/001-cache-count/spec.md"
 PLAN = "specs/001-cache-count/plan.md"
-CONFLICTS = "| ID | Conflict | Status |\n|---|---|---|\n| %s | A default is added that rule 3 forbids | %s |"
+CONFLICTS = "| ID | Conflict | Developer's choice and rationale | Status |\n|---|---|---|---|\n| %s | A default is added that rule 3 forbids | keep the rule | %s |"
 
 
 class Base(unittest.TestCase):
@@ -146,14 +146,17 @@ class OpenArea(Base):
 
     def row(self, text, od="ANSWERED"):
         self.r.g1_files(od_status=od)
-        self.edit(SPEC, "| performance | not applicable | no speed limit applies to this read |", "| performance | open | %s | - |" % text)
+        self.edit(SPEC, "| performance | not applicable | no speed limit applies to this read |", "| performance | open | %s |" % text)
         return validate.validate_g1(self.f, strict=True)
 
     def test_open_blocks_and_accepted_risk_does_not(self):
         self.assert_stops(self.row("OD-001", "OPEN"), "performance")
         self.assert_stops(self.row("OD-001", "ANSWERED"), "performance")
         self.assert_stops(self.row("no decision named"), "performance")
-        report, _info = self.row("OD-001", "ACCEPTED-DEFERRAL")
+        self.row("OD-001", "ACCEPTED-DEFERRAL")
+        self.edit(SPEC, "## Success Criteria", "## Accepted Risks and Deferrals\n\n| ID | Item | Reason | Risk | Owner | Accepted by | Date |\n|---|---|---|---|---|---|---|\n"
+                  "| OD-001 | speed limit | not measured yet | slow scrolling | maintainer | maintainer | 2026-12-27 |\n\n## Success Criteria")
+        report, _info = validate.validate_g1(self.f, strict=True)
         self.assertTrue(report.ok, report.errors)
 
 

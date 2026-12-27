@@ -6,13 +6,16 @@ columns of the Open Decisions / Contract Conflicts / Human Decisions tables, ope
 markers, and the feedback entries. A control record it cannot read stops the gate. It does not check other section layout, references,
 traceability or matrix contents.
 
+Once a spec says it is ready, and again before approval, G1 also checks that nothing was closed by a word alone: every readiness area is
+filled in, a settled Open Decision or conflict says how it was settled, and a postponed one says why, by whom and when.
+
 Two strengths: lenient (after a session: a valid incomplete outcome is accepted) and strict (before approval: ready and nothing open)."""
 from __future__ import annotations
 
 import os
 import re
 
-from . import docs
+from . import docs, questions
 from .common import Fail
 
 G1_OUTCOMES = ("READY FOR G1 REVIEW", "NOT READY")
@@ -22,6 +25,10 @@ ANALYSIS_OUTCOMES = ("BLOCKED — MATERIAL FINDINGS", "DRAFT — ANALYSIS INCOMP
 PLAIN_NONE_RE = re.compile(r"^none\.?$", re.I)
 NONE_LIKE_RE = re.compile(r"^(none\b|n/a\b|no\b|nothing\b|[-—–]|$)", re.I)
 CONFLICT_STATUS_RE = re.compile(r"^(OPEN|DECIDED|G1-CONFIRMED|WITHDRAWN)(?![\w-])", re.I)  # the rulebook's list (section 6)
+NOTHING_RE = re.compile(r"^(|none|none found|none yet|not yet|n/?a|tbd|pending|unassigned|unconfirmed|-+|—|–|\.\.\.|\[.*\])\.?$", re.I)  # a cell that says nothing
+AREA_STATUSES = ("covered", "open", "not applicable")
+DEFERRAL_COLUMNS = ("reason", "risk", "owner", "accepted by", "date")  # how the headings of `Accepted Risks and Deferrals` start
+NOT_A_PERSON = ("agent", "the agent")
 
 
 class Report(object):
@@ -130,6 +137,91 @@ def _open_areas(body, accepted):
 
 # ---------------------------------------------------------------- G1
 
+def written(cell):
+    """True when a table cell says something: not empty, not `None`, not a placeholder."""
+    return not NOTHING_RE.match(docs.plain(cell or ""))
+
+
+def deferrals(body):
+    """The rows of `Accepted Risks and Deferrals` by the ID in their first column: {id: [(line, {heading: cell})]}."""
+    found = {}
+    for header, rows in docs.numbered_rows(docs.section_lines(body, "Accepted Risks and Deferrals"))[0]:
+        names = [docs.plain(h).lower() for h in header]
+        for number, cells in rows:
+            if cells:
+                found.setdefault(docs.plain(cells[0]), []).append((number, dict(zip(names, cells))))
+    return found
+
+
+def _cell(cells, start):
+    return next((value for name, value in cells.items() if name.startswith(start)), "")
+
+
+def _area_problems(body, report, artifact):
+    """Every area of the question list has a row, a known status and a filled last column; `covered` names a requirement."""
+    tables_found = docs.numbered_rows(docs.section_lines(body, "Requirements Readiness Assessment"))[0]
+    rows = [(number, header, cells) for header, body_rows in tables_found for number, cells in body_rows if cells]
+    if not rows:
+        report.error("AREA_MISSING", "the readiness table is missing or has no rows. Add one row for each area of the question list.", artifact)
+        return
+    for area in [a["id"] for a in questions.areas()]:
+        mine = [r for r in rows if docs.plain(r[2][0]).lower() == area]
+        if not mine:
+            report.error("AREA_MISSING", "the readiness table has no row for the area %r. Add it." % area, artifact)
+        for number, header, cells in mine:
+            column = next((i for i, h in enumerate(header) if "status" in h.lower()), None)
+            status = docs.plain(cells[column]).lower() if column is not None and len(cells) > column else ""
+            if len(cells) > len(header):
+                report.error("AREA_ROW", "line %d: the row of area %s has more cells than the table has columns. Remove the extra `|`." % (number, area), artifact)
+            elif status not in AREA_STATUSES:
+                report.error("AREA_STATUS", "line %d: area %s has status %r. Use covered, open or not applicable." % (number, area, status[:30]), artifact)
+            elif len(cells) < len(header) or not written(cells[-1]):
+                report.error("AREA_EMPTY", "line %d: area %s is %s but its last column is empty or says None. Name the requirement or the open decision, "
+                             "or give the reason." % (number, area, status), artifact)
+            elif status == "covered" and not re.search(r"\b(FR|NFR|AC)-\d+", cells[-1]):
+                report.error("AREA_REFS", "line %d: area %s says covered but names no FR, NFR or AC. Name one, or mark the area open." % (number, area), artifact)
+
+
+def _settled_problems(body, report, artifact):
+    """A status other than OPEN must say how the point was settled. Otherwise one word would close it."""
+    for row in docs.register_rows(docs.section_lines(body, "Open Decisions"), "OD")[0]:
+        status = (row["status"] or "").upper()
+        word = next((w for w in ("ANSWERED", "WITHDRAWN", "SUPERSEDED") if status.startswith(w)), None)
+        if word and not written(_cell(row["cells"], "answer")):
+            report.error("ANSWER_MISSING", "line %d: %s is %s but its `Answer, answerer, date` column is empty or says None. Do not invent an answer: "
+                         "if there is none, set it back to OPEN." % (row["line"], row["id"], word), artifact)
+    for row in docs.register_rows(docs.section_lines(body, "Contract Conflicts"), "CON")[0]:
+        match = CONFLICT_STATUS_RE.match(row["status"] or "")
+        if not match or match.group(1).upper() == "OPEN":
+            continue
+        if not written(next((value for name, value in row["cells"].items() if "choice" in name), "")):
+            report.error("CHOICE_MISSING", "line %d: conflict %s is %s but its `Developer's choice and rationale` column is empty or says None. Do not invent "
+                         "a choice or a reason: if nobody chose, set it back to OPEN." % (row["line"], row["id"], match.group(1).upper()), artifact)
+
+
+def _deferral_problems(body, report, artifact):
+    """A postponed decision has a row that says why, at what risk, who owns it, who accepted it and when."""
+    rows = deferrals(body)
+    never = "Do not make up a name or a date: if nobody accepted it, set it back to OPEN."
+    for decision in docs.register_rows(docs.section_lines(body, "Open Decisions"), "OD")[0]:
+        if not (decision["status"] or "").upper().startswith("ACCEPTED"):
+            continue
+        key = decision["id"]
+        if key not in rows:
+            report.error("DEFERRAL_MISSING", "line %d: %s is ACCEPTED-DEFERRAL but `Accepted Risks and Deferrals` has no row that starts with %s. Add one with "
+                         "the reason, risk, owner, who accepted it and the date. %s" % (decision["line"], key, key, never), artifact)
+        for number, cells in rows.get(key, []):
+            lacking = []
+            for name in DEFERRAL_COLUMNS:
+                value = _cell(cells, name)
+                if not written(value) or (name == "accepted by" and docs.plain(value).lower() in NOT_A_PERSON):
+                    lacking.append(name)
+                elif name == "date" and not re.search(r"\d{4}-\d{2}-\d{2}", value):
+                    lacking.append("date (write it as 2026-12-27)")
+            if lacking:
+                report.error("DEFERRAL_INCOMPLETE", "line %d: the postponed decision %s lacks: %s. %s" % (number, key, ", ".join(lacking), never), artifact)
+
+
 def g1_blockers(spec_text, items, report, artifact):
     """What keeps G1 from approval, computed from the explicit control records only. Records that cannot be read are errors in `report`."""
     body = docs.uncomment(spec_text)
@@ -182,6 +274,11 @@ def validate_g1(feature, strict=False):
         items = docs.checkbox_items(docs.read_text(feature.path("checklists/requirements.md")))
     blockers = g1_blockers(text, items, report, spec_rel)
     ready = outcome == G1_OUTCOMES[0]
+    if ready or strict:  # unfinished work may have gaps
+        body = docs.uncomment(text)
+        _area_problems(body, report, spec_rel)
+        _settled_problems(body, report, spec_rel)
+        _deferral_problems(body, report, spec_rel)
     if not re.search(r"\*\*N?FR-\d", docs.clean(text)):
         report.warn("NO_REQUIREMENTS", "no **FR-nnn** requirement found", spec_rel)
     if not items and not report.errors:

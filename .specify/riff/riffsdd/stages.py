@@ -253,6 +253,8 @@ def ask_continue(stage, reasons, stdin=None, out=None, failed=False):
     out.write("\n[riff] The %s session ended, but %s:\n" % (label, "a check failed" if failed else "the work is not complete"))
     for reason in reasons[:6]:
         out.write("  - %s\n" % reason)
+    if len(reasons) > 6:
+        out.write("  - and %d more\n" % (len(reasons) - 6))
     while True:
         out.write("Choose [1] fix it now: a new %s session is told exactly this   [2] pause here: " % label)
         out.flush()

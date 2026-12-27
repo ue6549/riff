@@ -1,33 +1,33 @@
-# Riff Requirements Readiness Rubric — v0.4
+# Riff Requirements Readiness Rubric — v0.5
 
-**Status:** proposed, pending maintainer review (like the rest of `docs/adlc/`). **Use with:** Spec Kit `specify` → `clarify` → generated requirements checklist, before requirements approval G1. Both procedures are wrapped by the project preset `riff-requirements` (`.specify/preset-src/riff-requirements/`), which tells the agent to read this file. **Scope:** mobile/web application platform engineering; for today's Riff implementation, **only iOS native behavior is a shipping target** (`docs/engineering/constraints.md`). Android/Web functionality is never assumed to exist.
+**Status:** proposed, pending maintainer review (like the rest of `docs/adlc/`). The Specify and Clarify stages read this file. G1 is the developer's approval of the requirements.
 
-This rubric is a **framework for assessment, not a questionnaire**. It says what to investigate; the agent decides which parts matter for the feature and asks the requirements provider only what it cannot establish from evidence.
+This is a guide for judging requirements, not a questionnaire. It says what to look at. The agent decides which parts matter for the feature, and asks the requirements provider only what it cannot find out from evidence.
 
-## 1. Readiness table protocol
+**iOS only.** Only iOS native behavior is a shipping target (`docs/engineering/constraints.md`). Never assume Android or Web. If a request mentions them, record the platform as excluded, or as a wider scope that the provider decides on. Never infer parity.
 
-The spec's Readiness table (`spec.md` → *Requirements Readiness Assessment*) has one row for each of the 11 areas of the question list (§2). Each row has one status:
+## 1. Areas, exclusions and planning notes
 
-| Status | Meaning | Required in the third column |
-|---|---|---|
-| `covered` | The feature touches this area and the spec says what must happen. | The FR/NFR/AC IDs that say it (numbered, testable). |
-| `open` | Something in this area is not decided. | The Open Decision(s) (`OD-nnn`). An `open` row blocks G1 unless every Open Decision it names is `ACCEPTED-DEFERRAL` (reason, risk, **owner** and who accepted it, in *Accepted Risks and Deferrals*). |
-| `not applicable` | The feature cannot affect this area. | A reason for this feature (not "N/A" alone). |
+The spec's readiness table has one row for each of the 11 areas of the question list (section 2): `covered` (name the FR, NFR or AC that says what must happen), `open` (name the Open Decision, `OD-nnn`) or `not applicable` (give the reason why this feature cannot affect the area). `None` is not an answer in this table. If there is no requirement to name, the area is `open`, not `covered`.
 
-Rules:
-- Do not ask irrelevant questions. A `not applicable` row with a sound reason needs no question.
-- Optional platforms and extended features may be excluded by the provider. **Approved baseline contracts, applicable security/accessibility obligations and invariant safety requirements cannot be waived by a casual exclusion**: a request that would drop one is a contract conflict (section 6).
-- **A request to skip, exclude or defer something ("skip diagnostics", "don't care about accessibility") is a request, not evidence that nothing is needed.** Record it as a `PROVIDER` statement, then assess: is it a mandatory obligation, does an existing capability already cover it (check source/KB), does this feature change what it covers? Classify it as a valid exclusion (`not applicable` with reason), an explicit deferral (an Open Decision marked `ACCEPTED-DEFERRAL`: reason, risk, **owner**, accepted by the provider) or a contract conflict. The row stays `open` only while the assessment cannot be completed (you cannot tell whether a mandatory obligation applies); the ordinary case is settled by the next bullet. "No new work needed" is valid only once the provider has stated or confirmed it with a reason (for example "existing diagnostics X already cover it"); never infer it from disinterest, and do not invent work nobody asked for.
-- **An explicit scope exclusion needs nothing more unless a risk test is met.** When the provider says X is out of scope for this feature, record it under Scope as a `PROVIDER` decision (their words, date). The provider owns it: no separate reason, owner or Open Decision is required. The affected rows become `not applicable` (or `covered` for the in-scope part only) with a reason that cites the exclusion; do not mark them `open` and do not ask "why" merely because something was excluded. An explicit narrowing of the provider's own earlier statement is their resolution of it, not a contradiction. Ask for a reason, record an accepted deferral (reason, risk, owner, acceptor) or open a conflict (section 6) only if a test is met: (1) X is an Approved contract, a mandatory security/accessibility obligation or an invariant safety requirement; (2) the exclusion leaves an in-scope requirement unsatisfiable or contradicts something the provider has not resolved; (3) this feature changes the behavior of X or depends on it (excluded is not the same as untouched); (4) the provider or the sources name a concrete risk to users, data or compatibility in X.
-- **Planning notes.** A technical question whose answer would not change what is being agreed or how acceptance is judged (algorithm, internal structure, scheduling choice) is not an Open Decision. List it under *Planning notes* in the spec for G2. Anything that changes behavior, scope, defaults, compatibility, a measurable target or the test oracle is not a planning note.
-- **State each behavior once.** One behavior, one requirement ID. If an FR and an NFR (or two FRs) have the same trigger and outcome, keep one, make the other a reference to it or remove it, and record the removal in the Clarifications log. Keep two only when each adds something the other lacks (an FR for the behavior, an NFR for a measurable quality of it) and say what.
-- Observability is never silently dropped. "No new instrumentation required" is a valid recorded answer; no answer is not.
-- An area is only `covered` once requirements exist. Marking it without FR/NFR/AC refs is a FAIL in the checklist.
-- iOS-only: if a feature mentions Android/Web, record the platform as excluded or as a provider-owned scope expansion; never infer parity.
+- An `open` area blocks G1, unless every Open Decision it names is postponed (`ACCEPTED-DEFERRAL`).
+- A `not applicable` area with a sound reason needs no question.
+- **Every requirement has an acceptance criterion with a result we can observe.**
+- **A postponed decision** needs a reason, a risk, an owner, the person who accepted it and the date, in *Accepted Risks and Deferrals*, in a row that starts with its `OD-nnn`. Only the provider or developer accepts. Never make up a name or a date: without them the decision stays `OPEN`.
+- **A request to skip or defer something** ("skip diagnostics") is a request, not proof that nothing is needed. Record it in the provider's words. Then check whether an existing capability already covers it, and whether this feature changes what that covers. It is an exclusion (`not applicable` with a reason), a postponed decision or a contract conflict. "No new work needed" is valid only when the provider stated or confirmed it with a reason. Silence or lack of interest never means that. Do not invent work nobody asked for.
+- **Leaving something out of scope is the provider's decision.** Record it under Scope in their words, with the date. Nothing more is needed, and do not ask why, unless one of these four applies:
+  1. It is an approved contract, a mandatory security or accessibility duty, or a safety rule. A casual exclusion cannot waive these: that is a contract conflict (section 6).
+  2. Leaving it out makes a requirement in scope impossible, or contradicts something the provider has not settled.
+  3. This feature changes it or depends on it (excluded is not the same as untouched).
+  4. The provider or a source names a concrete risk to users, data or compatibility.
+
+  If one applies, ask for a reason, postpone it with the five facts above, or record a conflict. If none applies, the affected areas are `not applicable` (or `covered` for the part in scope), with a reason that points to the exclusion. When the provider narrows their own earlier statement, that settles it. It is not a contradiction.
+- **Planning notes.** A technical question whose answer would not change what is agreed or how it is accepted (algorithm, internal structure, scheduling) is not an Open Decision. List it under *Planning notes* for the Plan stage. Anything that changes behavior, scope, a default, compatibility, a measurable target or how we test is not a planning note.
+- **State each behavior once.** One behavior, one requirement ID. If two requirements have the same trigger and outcome, keep one, make the other point to it or remove it, and record the removal in the Clarifications log. Keep two only when each adds something the other lacks (an FR for the behavior, an NFR for a measurable quality of it), and say what.
 
 ## 2. The question list and how to use it (Specify and Clarify)
 
-The general list of 11 areas is one data file, [`.specify/riff/questions.json`](../../.specify/riff/questions.json). The launcher puts it in the system prompt of Specify and Clarify, so it is not copied here. It only says where to look; specific questions come from the modules the feature touches. Follow these steps for every feature, and again in every Clarify session:
+The general list of 11 areas is one data file, [`.specify/riff/questions.json`](../../.specify/riff/questions.json). Specify and Clarify get it when their session starts, so it is not copied here. It only says where to look; specific questions come from the modules the feature touches. Follow these steps for every feature, and again in every Clarify session:
 
 1. Name the modules the request affects.
 2. Collect what each one promises and expects: approved rules, constraints, public interfaces, and known traps from the knowledge base. Check anything uncertain in the code.
@@ -40,65 +40,66 @@ The general list of 11 areas is one data file, [`.specify/riff/questions.json`](
 4. Take each input, result and stored thing in the request through the general list, to catch what no module document mentions.
 5. Write specific questions, look for the answers first (sources in section 3), and ask a person only what is left. Questions about how to build it go to Plan.
 
-What the code does today is evidence, not a promise, unless an approved source says so. Existing performance and validation statements are historical or unverified where documented; a static trace is not runtime proof. Do not copy module rules into the general list.
+What the code does today is evidence, not a promise, unless an approved source says so. Existing performance and validation statements are historical or unverified where documented; reading code is not a test run.
 
-Findings are persisted, not conversational: a settled answer goes into the requirement text, a Clarifications bullet and the checklist; an unsettled behavior question is an Open Decision; a fact about current behavior goes into *Current Behavior* with its label; a technical question that would not change intent or acceptance is a Planning note. Nothing important may exist only in a transcript.
+Write findings into files, not only into the conversation: a settled answer goes into the requirement text, a Clarifications bullet and the checklist; an unsettled behavior question is an Open Decision; a fact about current behavior goes into *Current Behavior* with its label; a technical question that would not change intent or acceptance is a Planning note.
 
 ## 3. Knowledge-source protocol
 
-Before stating a fact or recommending an answer, consult what the question needs, in this order, and stop when it is answered. **Do not load the whole KB.**
+Before stating a fact or suggesting an answer, look in this order and stop when it is answered. **Do not load the whole knowledge base (KB).**
 
-1. The requirement provider's own description (the intent, in their words).
-2. Approved project contracts and decisions (`docs/adr/`, `docs/engineering/policy-decisions.md`, approved items in `docs/BACKLOG.md`; read-only).
-3. Architecture KB: `docs/architecture/INDEX.md`, then only the relevant HLD/LLD entries (`KB-nnn`, `CF-nnn`, `COQ-nn`).
-4. `docs/engineering/constraints.md` and conventions, **respecting approval status** (`CS-*` standards are proposed unless the maintainer approved them).
-5. Source and tests for current behavior, only as the phase allows (below). Re-read spans changed after `926d3d0` (`git diff --stat 926d3d0 -- <files>`).
-6. Authoritative external documentation (React Native/Fabric, Apple UIKit, etc.) when a platform contract matters. Name the document and version.
-7. General engineering knowledge, only to **surface** risks and options to ask about. It is never a source of project facts.
+1. The requirements provider's own description.
+2. Approved contracts and decisions: `docs/adr/`, `docs/engineering/policy-decisions.md`, approved items in `docs/BACKLOG.md` (read only).
+3. The KB: `docs/architecture/INDEX.md`, then only the entries that matter (`KB-nnn`, `CF-nnn`, `COQ-nn`).
+4. `docs/engineering/constraints.md` and conventions, **minding their approval status** (`CS-*` rules are proposed unless the maintainer approved them).
+5. Source and tests for current behavior, as far as the stage allows (below).
+6. Official external documentation (React Native, Fabric, Apple UIKit) when a platform contract matters. Name the document and version.
+7. General engineering knowledge, only to raise risks and options to ask about. It is never a project fact.
 
-Label every non-trivial claim written into a spec or question with exactly one of:
+**A KB entry can be older than the code it describes.** The KB was written against revision `926d3d0`. Before you trust an entry, check whether its files changed since: `git diff --stat 926d3d0 -- <files>`. If they did, read the code again.
+
+Label every claim of substance in a spec or a question with exactly one of:
 
 | Label | Meaning |
 |---|---|
-| `SRC` | Verified by reading the **executable** source yourself (the declaration default, the branch that applies it, the function body), at a named revision (`file:lines @ sha`). Says what the code *does*, not what it should do. Comments, docstrings, README text and KB entries are not `SRC`: they can be stale (example: a prop's doc comment states a default that the code's parameter default contradicts). |
-| `DOC` | Stated by a comment, docstring, README or KB entry that you did not verify in executable code. A pointer, not proof; say what would verify it. |
-| `TEST` | Test or runtime observed. State what actually ran. KB entries are *not* TEST. |
-| `PROVIDER` | A statement by the requirements provider (name, date, question id). The only source of new intent, but not an approved contract: it can conflict with `APPROVED` sources. |
-| `APPROVED` | An approved requirement, contract or decision (cite ID). |
-| `EXT-DOC` | Documented external contract (cite document/version). |
-| `REC` | Engineering recommendation by the agent. Never a requirement until the provider decides. |
-| `ASSUMED` | Not verified; state who must confirm. |
-| `OPEN` | Unresolved; has an Open Decision. |
+| `SRC` | You read it in the **executable** code (a default comes from the declaration, the branch that applies it or the function body), cited as `file:lines @ <short commit>` (`git rev-parse --short HEAD`). It says what the code *does*, not what it should do. Comments, docstrings, README text and KB entries are not `SRC`. |
+| `DOC` | A comment, docstring, README or KB entry says it and you did not check it in the code. A pointer, not proof; say what would check it. |
+| `TEST` | Seen in a test or at runtime. Say what actually ran. A planned test is not a passed test. KB entries are not `TEST`. |
+| `PROVIDER` | A statement by the requirements provider (name, date, question ID). The only source of new intent, but not an approved contract: it can conflict with one. |
+| `APPROVED` | An approved requirement, contract or decision (cite its ID). |
+| `EXT-DOC` | A documented external contract (cite document and version). |
+| `REC` | Your recommendation. Never a requirement until the provider decides. Say how sure you are and what would change it. |
+| `ASSUMED` | Not checked; say who must confirm. |
+| `OPEN` | Not settled; it has an Open Decision. |
 
-**Evidence versus authority.** Labels say where a claim came from. They do not say whether a decision is accepted. Record both when a rule or contract is cited:
+**A label says where a claim came from. It does not say whether a decision is accepted.** When you cite a rule or contract, record that too:
 
-| Authority | Meaning | Where it is stated |
+| Status | Meaning | How to show it |
 |---|---|---|
-| Approved | A maintainer decision or accepted contract (ADR `accepted`, backlog decision, a constraint recording a maintainer decision with its date, an `APPROVED_*` policy state) | cite the ID and date |
-| Proposed | Written down but not accepted: `constraints.md` rows without a recorded maintainer decision, `CS-*` rules (`PROPOSED`), `PD-*` entries marked `DIRECTION`/`PREFERRED DESIGN` whose rule text is not accepted, KB claims | say "proposed" and what is pending |
-| Unconfirmed | Status cannot be established from the sources | say so; ask the developer, do not guess |
+| Approved | A maintainer decision or accepted contract (ADR `accepted`, backlog decision, a constraint that records a maintainer decision with its date, an `APPROVED_*` policy state) | cite the ID and date |
+| Proposed | Written down but not accepted: `constraints.md` rows without a recorded maintainer decision, `CS-*` rules (`PROPOSED`), `PD-*` entries marked `DIRECTION` or `PREFERRED DESIGN` whose rule text is not accepted, KB claims | say "proposed" and what is pending |
+| Unconfirmed | The sources do not show the status | say so; ask the developer, do not guess |
 
-Use the status the source itself states. Do not upgrade a proposed rule to approved, do not downgrade an approved decision because the document that records it is still proposed (say which part is approved), and do not treat source behavior as a contract: code shows what is, not what was decided. Never write that something violates an "approved contract" unless the authority is Approved.
+Use the status the source itself states. Do not raise a proposed rule to approved, and do not lower an approved decision because the document that records it is still proposed (say which part is approved). Never write that something breaks an "approved contract" unless the status is Approved.
 
-**Source inspection depends on the phase.** The KB is the primary interface; it tells you where to look and is not proof of current behavior.
-- `speckit-specify` is KB-first. Use the request, KB, constraints, standards, recorded decisions and backlog context. Do not investigate design. Read source narrowly when the request cannot be understood without it: whether an API, prop, mechanism or identifier exists, what its declared default is, and which existing mechanism the request refers to or would build on. Unread KB claims are `DOC`.
-- `speckit-clarify` is an **independent critical reviewer** of the requirements, not a processor of the Open Decisions Specify left. It runs the steps of section 2 itself and may read source and tests as far as it needs to understand or challenge a requirements question: follow references (callers, registrations, bindings, configuration) until the evidence is enough, then stop. It reads to find what the requirement must say, not to design the solution. Typical triggers: the question depends on the current behavior, default, identity or selection of an interface or resource; KB evidence is unverified, contradicted or outdated; two sources disagree; a recommendation depends on behavior no reliable evidence establishes; the spec relies on an assumption about what an existing mechanism does. Record what it read, what it did not read and what the evidence shows.
-- Detailed investigation (algorithms, scheduling, performance, alternatives, migration) belongs to planning (G2). If planning shows an approved requirement's intent, scope or acceptance criteria must change, update the spec and bring the affected requirement back to G1. Implementation-only changes do not reopen G1.
+**How far to read code depends on the stage.** The KB tells you where to look; it is not proof of what the code does now.
+- **Specify** starts from the KB. Read code narrowly, only where the request cannot be understood without it: does the API, prop or mechanism exist, what is its declared default, which existing mechanism does the request mean or build on. Do not investigate design.
+- **Clarify** is an independent, critical reviewer of the requirements, not only a processor of the Open Decisions that Specify left. It runs the steps of section 2 itself and reads source and tests as far as a requirements question needs: follow callers, registrations, bindings and configuration until the evidence is enough, then stop. Typical triggers: the question depends on the current behavior, default, identity or selection of an interface or resource; a KB claim is unchecked, contradicted or outdated; two sources disagree; a recommendation depends on behavior no evidence establishes; the spec assumes what an existing mechanism does. Record what you read, what you did not read and what the evidence shows.
+- **Plan** does the detailed investigation (algorithms, scheduling, performance, alternatives, migration). If planning shows that an approved requirement's intent, scope or acceptance must change, update the spec and bring that requirement back to G1. Implementation-only changes do not reopen G1.
 
-When you do read source: label `SRC` only for executable code (a default comes from the declaration, not its doc comment), cite `file:lines @ <short sha>` (`git rev-parse --short HEAD`), and re-read spans changed after `926d3d0`. Comments, docstrings and README text stay `DOC`; if a comment and the code disagree, record both and the drift (candidate `DD-nn`; do not fix it). If you could not read it, write "not verified: <reason>" and keep the claim at `DOC` or `ASSUMED`. Never present an `APPROVED` contract as observed behavior or the reverse.
-
-Rules:
-- **Scope each evidence claim to what was read, and keep it consistent.** If a claim spans layers (for example a JS wrapper and the native path behind it), label each layer separately: "`SRC` JS wrapper `file:lines @ sha`; native implementation not inspected (`DOC`/`ASSUMED`)". Never write that a method was "inspected" in one place and "not checked" in another: say which part was read. Before saving, search your own spec and checklist for "not verified/not checked/not inspected" and confirm no `SRC` row contradicts it.
-- **Do not invent behavior from names, declarations, comments, legacy mechanisms or unverified knowledge.** That a class, function, flag, comment or registry entry exists does not show it is used, relevant or intended. A claim that something is used, unused, the default or the source of truth needs callers or data flow (`SRC`) or is labelled `DOC`/`ASSUMED`. Before the spec builds on an existing mechanism, establish whether it sits on the path the request concerns.
-- **Use only the labels above.** Your own interpretation offered for the provider to confirm is `REC`. A working assumption is `ASSUMED` and appears in *Assumptions* as UNCONFIRMED with who confirms it. Do not invent other labels (for example "agent reading").
-- **A material assumption is not a parked assumption.** If being wrong would change intended behavior, scope, a default, compatibility, acceptance or the oracle, it is not left as UNCONFIRMED: ask the provider, or record an Open Decision. UNCONFIRMED assumptions may remain only when being wrong would not change any of those; say why. Every assumption and every `REC` the spec relies on is one line in *Assumptions*: `- A-001 (`ASSUMED` or `REC`): <text>. If false: <what goes wrong>. Confirmed by <who, when> | UNCONFIRMED: <who must confirm>`. A script shows these lines on the G1 approval screen: unconfirmed ones with what goes wrong if false, confirmed ones in one line with the name and date.
-- **Requirement intent is never inferred from implementation alone.** Current behavior (`SRC`/`TEST`) goes in *Current Behavior*, not in an FR. An FR needs a provider answer or an `APPROVED` source.
-- When evidence is missing or stale, say so ("not verified", "KB written against `926d3d0`"). Do not fill the gap with a plausible guess.
-- Uncertain architectural recommendations are stated as `REC` with confidence and what would change them. They are not stated as facts.
+Rules for evidence:
+- **Keep four things visibly apart:** what the provider wants (`PROVIDER`), approved contracts (`APPROVED`), facts from sources (`SRC`, `TEST`, `DOC`), and your recommendations and assumptions (`REC`, `ASSUMED`).
+- **What the code does today is not a requirement by itself.** Current behavior goes in *Current Behavior*, not in an FR. An FR needs a provider answer or an `APPROVED` source.
+- **A name or a comment does not prove use.** That a class, function, flag, comment or registry entry exists does not show that it is used or intended. Before you say something is used, unused, the default or the source of truth, follow who calls it and where the data goes (`SRC`), or label it `DOC` or `ASSUMED`. Before the spec builds on an existing mechanism, check that it is on the path the request is about.
+- **Say which part you read.** If a claim spans layers (a JavaScript wrapper and the native path behind it), label each layer. Before saving, search your spec and checklist for "not checked", "not verified" and "not inspected", and make sure no `SRC` row contradicts them. If you could not read something, write "not verified: <reason>".
+- If a comment and the code disagree, record both and the drift (candidate `DD-nn`); do not fix it.
+- Never present an approved contract as observed behavior, or the other way round. When evidence is missing or old, say so. Do not fill the gap with a plausible guess.
+- **Use only the labels above.** Your own reading, offered for the provider to confirm, is `REC`.
+- **An assumption that could change behavior is an Open Decision.** The same holds for scope, a default, compatibility, acceptance and how we test. An assumption may stay `UNCONFIRMED` only when being wrong would change none of these; say why. Every assumption and every `REC` the spec relies on is one line in *Assumptions*, with "If false"; the G1 approval screen shows them.
 
 ## 4. Questioning and recommendation protocol
 
-Audience: an engineer or PM who may not know this subsystem. Follow the [writing standard](ADLC.md#writing-standard-for-sdd-artifacts): plain, direct language; define a technical term in the same sentence it appears.
+Audience: an engineer or PM who may not know this subsystem. Use plain, direct language; define a technical term in the same sentence it appears.
 
 **Which questions, in what order**
 - Ask the question whose answer most changes acceptance behavior, platform scope, user-visible failure, compatibility, safety or the test oracle. Ask those first.
@@ -126,44 +127,44 @@ Audience: an engineer or PM who may not know this subsystem. Follow the [writing
 
 ## 5. Generated feature requirements checklist (G1 evidence)
 
-`specs/<feature>/checklists/requirements.md` is created by `speckit-specify` and reassessed by `speckit-clarify`. It answers one question: **does `spec.md`, as written now, meet the criteria for G1 review?** It is not the post-plan `speckit-checklist` output, and it is never approval.
+`specs/<feature>/checklists/requirements.md` is created by Specify and reassessed by Clarify. It answers one question: **does `spec.md`, as written now, meet the criteria for G1 review?** It is not the post-plan `speckit-checklist` output, and it is never approval. `spec.md` holds the requirements, evidence, Open Decisions, conflicts and history. The checklist holds only short yes/no checks. It does not repeat them.
 
-**Division of labor.** `spec.md` holds requirements, evidence, Open Decisions, conflicts and their history. The checklist holds short yes/no checks. It does not repeat gaps, evidence narratives, decision histories or Open Decision text; those stay in the spec.
+**Item format** (nothing else on the line): `- [ ] CHK004 <one condition, stated as a fact that is true or false>. (performance, NFR-001, OD-003)`. The references are the area and the spec IDs the reviewer should look at.
 
-**Item format** (nothing else on the line): `- [ ] CHK004 <one condition, stated as a fact that is true or false>. (performance, NFR-001, OD-003)`. Refs are the area and the spec IDs the reviewer should look at.
+**One condition per item.** "Targets are defined or recorded as Open Decisions" is two conditions, and an Open Decision satisfies neither.
 
-**Atomic.** Each item tests one condition. Do not join two conditions with "or"/"and". "Targets are defined or recorded as Open Decisions" is two conditions and an Open Decision satisfies neither.
+**Tick only when the spec meets it now.**
+- Read the content: a heading or a filled cell is not evidence.
+- Finding a gap is not resolving it. `[ ]` while information or a decision is missing.
+- A postponed decision satisfies a condition only when its row is complete (section 1).
+- Never tick to reach a count, rewrite the spec to turn a box green, or invent a decision to close a gap.
 
-**Pass rule (one rule for every item).** Finding a gap is not resolving it.
-- `[x]` only when the current spec text satisfies the condition. Read the content: a heading or a filled cell is not evidence.
-- A permitted deferral satisfies a condition only when the spec's *Accepted Risks and Deferrals* row records reason, risk, owner and who accepted it (the provider or developer, from an answer; never the agent).
-- `[ ]` when information or a consequential decision is still missing. An Open Decision records that the gap is known; the item stays `[ ]` until it is answered or accepted as a deferral.
-- Never tick an item to reach a count, rewrite the spec to turn an item green, or invent a decision to close a gap.
+**Judgement only.** The script already checks that no Open Decision or conflict is `OPEN`, that no `[NEEDS CLARIFICATION]` mark remains without a postponed decision, that every area has a status and a filled last column, and that a postponed decision's row is complete. Do not add items for these.
 
-**Proportional, from one common standard.** All 11 areas are assessed in the spec's Readiness table; the checklist does not need one item per area. Build the list from the baseline below, then add the conditional items for areas the Readiness table marks `covered` or `open`, worded for this feature. Leave out items for areas that are `not applicable` (their reason is in the spec). Do not pad, and do not add a catalog of checks the feature does not need.
+**Proportional.** The checklist does not need one item per area. Start from the baseline, then add the extra items for areas that are `covered` or `open`, worded for this feature. Leave out areas that are `not applicable`. Do not pad. A small bug fix usually gives a short list (reproduction and expected behavior, edge cases, regression check). A performance or public API change adds target, compatibility, default and migration items.
 
-| Baseline (always) | Condition checked |
+| Baseline (always) | Conditions to check |
 |---|---|
-| Readiness | Every one of the 11 areas has a status · every `covered` row cites existing FR/NFR/AC IDs · every `not applicable` row has a reason for this feature · no row is still `open` unless its Open Decisions are accepted deferrals (with reason, risk and owner) |
-| Intent | Observed problem and requested behavior are separate · affected actors are named · every FR has actor, trigger and outcome · every FR traces to a `PROVIDER` or `APPROVED` source · no two requirements state the same behavior |
-| Acceptance | Every FR/NFR has at least one AC · every AC is observable with a named oracle |
-| Scope | In and out of scope are explicit · each exclusion is recorded as a provider decision · each exclusion that meets a risk test (section 1) is a deferral with reason, risk, owner and acceptor · platform scope is explicit (iOS only; no Android/Web assumed) |
-| Open items | No Open Decision is `OPEN` (answered, or an accepted deferral) · no `[NEEDS CLARIFICATION]` marker remains outside accepted deferrals · each assumption names who confirms it · no behavior-affecting assumption is parked as UNCONFIRMED (it is answered or an Open Decision) |
-| Questions | Each promise of an affected module that the feature depends on, keeps or changes is covered by a requirement or an Open Decision · each input, result and stored thing in the request was taken through the 11 areas · no claim about existing behavior rests only on a name, declaration or comment |
-| Contracts | Every active conflict with an existing contract or constraint is recorded (section 6) · each active conflict has a developer-chosen resolution and a sufficient rationale · no obligation is recorded as a conflict |
+| Areas | each `covered` area is really covered by the requirements it names · each `not applicable` reason is good for this feature · each postponed decision's reason is good enough |
+| Intent | observed problem and requested behavior are separate · affected actors are named · every FR has actor, trigger and outcome · every FR traces to a `PROVIDER` or `APPROVED` source · no two requirements state the same behavior · no requirement or success criterion says how to build it |
+| Stories and acceptance | user stories cover the main uses · every FR and NFR has at least one AC · every AC has an observable result and a named way to check it |
+| Scope | in and out of scope are explicit · each exclusion is recorded as a provider decision · each exclusion that meets one of the four cases (section 1) is postponed or recorded as a conflict · platform scope is explicit (iOS only) |
+| Assumptions | each assumption names who confirms it · no assumption that could change behavior is left `UNCONFIRMED` |
+| Questions | each promise of an affected module that the feature depends on, keeps or changes is covered by a requirement or an Open Decision · each input, result and stored thing in the request was taken through the 11 areas · no claim about existing behavior rests only on a name, declaration or comment |
+| Contracts | every conflict with an existing contract or constraint is recorded (section 6) · each conflict has a resolution the developer chose, with a sufficient reason · no obligation is recorded as a conflict |
 
-| Conditional (when the area is `covered` or `open`) | Example condition |
+| Extra (when the area is `covered` or `open`) | Condition to check |
 |---|---|
-| behaviour | Boundary, empty, duplicate and error cases are specified |
-| inputs, compatibility | Defaults and compatibility behavior are specified |
-| target, interaction, lifecycle, threads, failures | The behavior for that area is specified (one item per applicable area) |
-| performance | A measurable target exists (a separate item from the NFR existing) |
-| failures (diagnosis) | Diagnosability need is stated, including a confirmed "no new instrumentation" with reason |
-| verification | The oracle and verification layer for each AC are identified |
+| behaviour | boundary, empty, duplicate and error cases are specified |
+| inputs, compatibility | defaults and compatibility behavior are specified |
+| target, interaction, lifecycle, threads, failures | the behavior for that area is specified (one item per area) |
+| performance | a measurable target exists (a separate item from the NFR existing) |
+| failures (diagnosis) | the need to diagnose is stated, including a confirmed "no new instrumentation" with a reason |
+| verification | the way to check each AC, and at which level, is identified |
 
-Each part of a baseline row separated by `·` is its own item. Leave out the items that cannot apply: the "conflict has a developer-chosen resolution" item when no active conflict is recorded, the assumptions item when there are no assumptions. A small bug fix usually yields a short list (reproduction and expected behavior, edge cases, regression oracle). A performance or public API change adds target, compatibility, default and migration items. Both use this same standard.
+Each part of a baseline row separated by `·` is its own item. Leave out items that cannot apply (no conflict recorded, no assumptions).
 
-**File layout.**
+**File layout.** Nothing else goes in the file; the result is in the spec's G1 Record.
 
 ```markdown
 # Requirements Checklist: [FEATURE NAME]
@@ -172,43 +173,28 @@ Each part of a baseline row separated by `·` is its own item. Leave out the ite
 **Marking**: `[x]` = the current spec satisfies the condition. `[ ]` = it does not yet. Evidence for G1 review, not approval.
 
 ## Checks
-- [x] CHK001 Every one of the 11 areas has a status. (readiness table)
+- [x] CHK001 Each `covered` area is covered by the requirements it names. (readiness table)
 - [ ] CHK002 Applicable performance targets are measurable. (performance, NFR-001, OD-003)
-
-## Summary
-- **Passing**: 1/2 | **Readiness**: NOT READY
-- **Open blockers**: [CHK IDs unchecked; OPEN OD IDs; OPEN conflicts]
-- **Awaiting G1 confirmation**: [CON IDs the developer decided but G1 has not confirmed]
 ```
 
-**Updating it (`speckit-clarify`).** After saving the spec: re-read every item against the current spec; set the box; correct refs that changed (renamed, removed or superseded IDs, with the reason in the spec, not here); drop an item that no longer applies and add one only when the changed requirements create a new condition; keep CHK IDs of untouched items; run a duplicate scan: state each FR/NFR as trigger and outcome, compare every pair (not only the ones an item cites or the ones you edited), and merge any pair with the same trigger and outcome (section 1, *State each behavior once*; log the merge in Clarifications, keep the surviving ID, leave no dangling reference); recompute the summary, the date and the G1 record. **Count the `[x]` and total checkbox lines after editing; never carry over the previous summary's numbers** (it may be stale). No second copy of the spec or the checklist.
+**Updating it (Clarify).** After saving the spec: re-read every item against the current spec and set the box; correct references that changed (renamed, removed or superseded IDs, with the reason in the spec); drop an item that no longer applies and add one only for a new condition; keep the CHK IDs of the other items. Look for repeats: state each FR and NFR as trigger and outcome, compare every pair (not only the ones an item cites or the ones you edited), merge pairs with the same trigger and outcome (section 1, *State each behavior once*) and log the merge in Clarifications. Update the date and the spec's G1 Record. No second copy of the spec or the checklist.
 
-**Readiness result** (in the checklist summary and the spec's G1 Record): `NOT READY` if any item is `[ ]`, any Open Decision is `OPEN`, or any conflict is `OPEN` (`WITHDRAWN` conflicts do not count). `READY FOR G1 REVIEW` only when none remain. Decided conflicts and accepted deferrals are listed under *Awaiting G1 confirmation*: they do not block review, and **G1 approval is a human decision the agent never records.**
+**Readiness result** (the spec's G1 Record): `NOT READY` if any box is `[ ]`, any Open Decision is `OPEN`, or any conflict is `OPEN`. `READY FOR G1 REVIEW` only when none remain. Decided conflicts and postponed decisions are listed under *Awaiting G1 confirmation*: they do not block review, and **G1 approval is a human decision the agent never records.**
 
 ## 6. Conflicts with existing contracts
 
-A *material conflict* is a requirement (or, later, a proposed design) that contradicts an existing rule: a constraint, ADR, approved decision, `PD-*` direction, proposed standard or KB contract. Handle it with the developer operating the workflow. There is no separate SME, architect or owner approval step, and the agent never invents approvers.
+**If the requirement cannot be delivered as written while obeying an existing rule** (a constraint, ADR, approved decision, `PD-*` direction, proposed standard or KB contract), record a contract conflict. The developer chooses: **keep the rule** (and change the requirement), **make an exception** for this feature, or **change the rule**. No separate expert approves it, and never invent an approver.
 
-**Conflict or obligation?** Test: *can the requirement be delivered exactly as written while obeying the rule?* If no, it is a contradiction: a Contract Conflict. If yes, but obeying the rule adds work, review or documentation (an API review, a migration note, an extra test, a KB update), it is an **obligation**, not a conflict. Obligations are not G1 blockers and do not get a `CON` row. Record them under *Planning notes* (prefix `Obligation:`) for G2. If meeting the obligation changes behavior, defaults, compatibility or acceptance (for example a migration path consumers must be told about), then that content is a requirement: write the FR/NFR and, if its value is unknown, an Open Decision. A provider's request to "do whatever the rules require" is recorded as a `PROVIDER` statement; it does not turn process work (approval, review, documentation) into a functional requirement on a person. Only the product behavior that results (for example what happens to existing callers) becomes an FR/NFR. **Re-run the test after every answer that changes the requirement.** An `Obligation:` note that the changed requirement can no longer satisfy (for example a rule against a silent default, after the provider chooses a silent default) becomes a Contract Conflict and goes through steps 1-6; a conflict the changed requirement no longer triggers becomes `WITHDRAWN` (step 7). When it is unclear whether a rule contradicts or only obliges, say which and ask the developer once; do not default to a conflict.
+**Conflict or extra work?** If the requirement can be delivered as written, but obeying the rule adds work, review or documentation (an API review, a migration note, a test, a KB update), it is an **obligation**, not a conflict. It gets no `CON` row and does not block G1. Write it under *Planning notes* with the prefix `Obligation:`. If meeting it changes behavior, defaults, compatibility or acceptance (for example a migration path users must be told about), that part is a requirement: write the FR or NFR and, if its value is unknown, an Open Decision. A provider's "do whatever the rules require" does not turn approval or paperwork into a requirement. When it is unclear whether a rule contradicts or only adds work, say which and ask once; do not default to a conflict.
 
-1. **Identify and cite.** Name the new requirement and the existing rule (ID and source).
-2. **Authority.** State whether the rule is Approved, Proposed or Unconfirmed (section 3). Say what is approved when only part of a document is.
-3. **Explain in plain language**: what each side would force, and what changes in acceptance behavior, compatibility or risk.
-4. **Ask the developer about the rule itself**, with neutral options that include: retain the rule and change the requirement; make an explicit exception for this feature; amend the rule; supersede the rule. For an Approved rule, deviating needs an explicit exception decision. For a Proposed rule, the question is whether to retain, amend or supersede the proposed direction. Both are material and both are asked. Do not hide the rule inside design options (for example "a singleton or a provider"): the developer must be able to see and choose what happens to the rule. Never describe a Proposed rule as approved, and do not skip a Proposed rule because it is only proposed.
-5. **Record** in the spec's *Contract Conflicts* table: the requirement, the rule and its authority, the conflict in one line, the options, the developer's choice and rationale (`PROVIDER`), the status, and whether the KB or an ADR needs updating. Keep the matching Open Decision until it is decided. Evaluate the rationale (section 4, *Rationale quality*) before marking `DECIDED`.
-6. **Status**: `OPEN` (no developer choice yet, or the rationale is insufficient) → `DECIDED` (the developer chose and gave a sufficient rationale; G1 confirmation pending). Only a human at the gate marks it `G1-CONFIRMED`; the agent never does. A `DECIDED` conflict is a decision awaiting confirmation, not missing information.
-7. **Resolved by a later answer.** When a later answer changes the requirement so that it no longer contradicts the rule (or withdraws an exception), set the row to `WITHDRAWN`, keep it, and add one line: what changed, the answer that changed it, and that the *current* requirement complies. A `WITHDRAWN` row is history: it is not active, does not block G1, is not listed under *Awaiting G1 confirmation*, and the spec's current text (Scope, FRs, Readiness, Open Decisions, G1 Record) must not say the requirement violates the rule. A conflict cited by any later text must be an active one.
+1. **Identify and cite** the new requirement and the existing rule (ID and source).
+2. **Say the rule's status**: Approved, Proposed or Unconfirmed (section 3). If only part of a document is approved, say which part.
+3. **Explain in plain words** what each side would force, and what changes in acceptance, compatibility or risk.
+4. **Ask the developer about the rule itself**, with the three choices above. For an Approved rule, deviating needs an explicit exception. For a Proposed rule, ask too: keep it or change it. Never call a proposed rule approved, and do not skip it because it is only proposed. Do not hide the rule inside design options (for example "a singleton or a provider").
+5. **Record** it in *Contract Conflicts*: requirement, rule and status, the conflict in one line, options, the developer's choice and reason (`PROVIDER`), status, and whether the KB or an ADR needs updating. Keep the matching Open Decision until it is decided. Judge the reason (section 4, *Rationale quality*) before writing `DECIDED`.
+6. **Status**: `OPEN` (no choice yet, or the reason is not sufficient) → `DECIDED` (the developer chose and gave a sufficient reason; confirmation at G1 pending). Only a person confirms a conflict at G1. **The agent never writes `G1-CONFIRMED`.**
+7. **After an answer changes a requirement, check conflicts and extra work again.** An `Obligation:` note that the changed requirement can no longer satisfy becomes a conflict. A conflict the changed requirement no longer causes becomes `WITHDRAWN`: keep the row, write in its choice column what changed and which answer changed it, and make sure no current text still says the requirement breaks the rule. Later text may cite only active conflicts.
 
-Timing. A conflict about *what behavior the feature must deliver* is decided during requirements and explicitly confirmed at G1. A conflict that only arises from a *proposed technical solution* is a planning concern for G2: note it under *Planning notes*, do not force a design decision now. A material conflict found after a gate is not implemented silently: the affected artifact goes back to the gate.
+A conflict about what the feature must do is decided during requirements and confirmed at G1. A conflict that only comes from a proposed technical solution belongs to the Plan stage: note it under *Planning notes*. A material conflict found after a gate sends the affected document back to that gate.
 
-Handoff (M1 documents it; nothing is automated). The *Contract Conflicts* table and *Clarifications* log stay in the feature's `spec.md`, so the planner (M2) and the PR reviewer can see each deviation and each "KB/ADR update needed" flag. The KB or ADR is updated by the owning change, not by `specify`/`clarify`.
-
-## 7. G1 acceptance rubric
-
-- All 11 areas assessed; functional expectations observable and testable.
-- No ambiguous acceptance criteria, undefined defaults or silent architectural decisions.
-- Clear target platforms/environments, including explicit exclusions; every active contract conflict decided by the developer (with a sufficient rationale) and listed for explicit G1 confirmation; no obligation presented as a conflict; no behavior stated twice.
-- Error, threading/lifecycle, logging/telemetry, nonfunctional and compatibility implications recorded or explicitly not applicable.
-- Approval names the requirements owner and records unresolved items as deferred with justification.
-
-**Example (illustrative only, not a decision):** for B1.15, ask whether `maintainVisibleContentPosition` omitted/false disables *both* mutation and size-change anchoring; what is expected during container resize, insert/remove, manual scroll and recycling; and what the platform-specific verification oracle is. Current C++ behavior does not determine intended behavior; use the separately approved B1.15 decision.
+The *Contract Conflicts* table and the *Clarifications* log stay in `spec.md`, so the planner and the reviewer see each deviation and each "KB or ADR update needed" flag. The change that owns the KB or ADR updates it, not Specify or Clarify.
