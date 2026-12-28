@@ -27,7 +27,7 @@ push, branch deletion) need task-specific authorization ([`AGENTS.md`](../../AGE
 
 ### IV. Progressive disclosure
 Read `AGENTS.md`, then only the KB entries, constraints, standards and source spans the task needs (loading matrix:
-[`docs/engineering/conventions.md`](../../docs/engineering/conventions.md) section 5). Re-read source changed after `926d3d0`. Do not
+[`docs/engineering/conventions.md`](../../docs/engineering/conventions.md) section 5). Do not
 load every document indiscriminately.
 
 ### V. Proposed standards stay proposed
