@@ -259,13 +259,13 @@ class G3Workflow(Base):
 class Composed(Base):
     def test_new_feature_runs_every_stage_to_g3_and_creates_no_duplicate(self):
         self.run_ok(SDD, ["1", "1", "1", "1", "1", "1"])
-        self.assertEqual(self.stage_list(), ["specify", "plan", "tasks", "analyze"])
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "tasks", "analyze"])
         self.assertEqual(self.gates(), ["g1", "g2", "g3"])
         self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
         run_id = self.r.runs()[-1]
         # running the composed workflow again on the finished feature does nothing and creates nothing
         out = self.run_ok(SDD_EXISTING, [])
-        self.assertEqual(self.stage_list(), ["specify", "plan", "tasks", "analyze"])
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "tasks", "analyze"])
         self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
         self.assertNotEqual(run_id, self.r.runs()[-1])
 
@@ -278,8 +278,8 @@ class Composed(Base):
         self.r.set_modes(plan="plan-blocked,plan-resolved", clarify="clarify-answer-all")
         # g1 checkpoint, g1 approve, confirm continue, supersede G1, g1 checkpoint, g1 approve, g2 checkpoint, g2 approve, g3 checkpoint, g3 approve
         out = self.run_ok(SDD, ["1"] * 10)
-        self.assertEqual(self.stage_list(), ["specify", "plan", "clarify", "plan", "tasks", "analyze"])
-        self.assertIn("RF-01", self.r.sessions()[2]["prompt"])  # the receiving agent was handed the question
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "clarify", "plan", "tasks", "analyze"])
+        self.assertIn("RF-01", self.r.sessions()[3]["prompt"])  # the receiving agent was handed the question
         self.assertEqual(self.gates(), ["g1", "g2", "g3"])
         self.assertIn("RF-01 answered", read(self.spec_dir("spec.md")))
 
@@ -287,25 +287,25 @@ class Composed(Base):
         self.r.set_modes(plan="plan-blocked,plan-resolved", clarify="clarify-answer-all")
         out, code = self.r.run(SDD, ["1", "1", "2"])  # G1 approved, plan blocked, then PAUSE at the confirmation
         self.assertNotEqual(code, 0)
-        self.assertEqual(self.stage_list(), ["specify", "plan"])
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan"])
         self.assertEqual(self.gates(), ["g1"])
         # the next run starts from the feature's state and goes on: no new feature, no repeated specify
         self.run_ok(SDD_EXISTING, ["1"] * 9)
-        self.assertEqual(self.stage_list(), ["specify", "plan", "clarify", "plan", "tasks", "analyze"])
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "clarify", "plan", "tasks", "analyze"])
         self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
 
     def test_tasks_requirements_feedback_returns_to_clarify(self):
         self.r.set_modes(tasks="tasks-req,tasks-resolve", clarify="clarify-answer-all")
         self.run_ok(SDD, ["1"] * 12)
-        self.assertEqual(self.stage_list(), ["specify", "plan", "tasks", "clarify", "plan", "tasks", "analyze"])
-        self.assertIn("TF-01", self.r.sessions()[3]["prompt"])
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "tasks", "clarify", "plan", "tasks", "analyze"])
+        self.assertIn("TF-01", self.r.sessions()[4]["prompt"])
         self.assertEqual(self.gates(), ["g1", "g2", "g3"])
 
     def test_tasks_design_feedback_returns_to_plan_without_touching_requirements(self):
         self.r.set_modes(tasks="tasks-design,tasks-resolve", plan="plan-good,plan-revised")
         self.run_ok(SDD, ["1"] * 10)  # G1 x2, G2 x2, confirm, supersede G2, G2 x2, G3 x2
-        self.assertEqual(self.stage_list(), ["specify", "plan", "tasks", "plan", "tasks", "analyze"])
-        self.assertIn("TF-01", self.r.sessions()[3]["prompt"])
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "tasks", "plan", "tasks", "analyze"])
+        self.assertIn("TF-01", self.r.sessions()[4]["prompt"])
         self.assertEqual(self.gates(), ["g1", "g2", "g3"])
         self.assertEqual([t for t in self.r.tags() if t.startswith("riff/superseded/") and t.endswith("/g1/" + t.split("/")[-1])], [])
 
@@ -317,14 +317,14 @@ class Composed(Base):
                 self.setUp()
                 self.r.set_modes(analyze=finding + ",analyze-resolve", clarify="clarify-answer-all", plan="plan-good,plan-revised")
                 self.run_ok(SDD, ["1"] * 14)
-                self.assertEqual(self.stage_list(), ["specify", "plan", "tasks", "analyze"] + expected, finding)
+                self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "tasks", "analyze"] + expected, finding)
                 self.assertEqual(self.gates(), ["g1", "g2", "g3"], finding)
 
     def test_multiple_findings_return_to_the_earliest_stage_once(self):
         self.r.set_modes(analyze="analyze-multi,analyze-resolve", plan="plan-good,plan-revised")
         self.run_ok(SDD, ["1"] * 12)
         stages_run = self.stage_list()
-        self.assertEqual(stages_run, ["specify", "plan", "tasks", "analyze", "plan", "tasks", "analyze"])  # design (earlier) wins over tasks; tasks rerun follows planning
+        self.assertEqual(stages_run, ["specify", "clarify", "plan", "tasks", "analyze", "plan", "tasks", "analyze"])  # design (earlier) wins over tasks; tasks rerun follows planning
 
     def test_representative_sequence_with_several_feedback_loops(self):
         self.r.set_modes(plan="plan-blocked,plan-resolved,plan-revised", clarify="clarify-answer-all", tasks="tasks-design,tasks-resolve,tasks-revised",
@@ -359,7 +359,7 @@ class Composed(Base):
         self.assertNotEqual(code, 0)
         self.assertEqual(self.gates(), [])
         self.run_ok(SDD_EXISTING, ["1"] * 6)
-        self.assertEqual(self.stage_list(), ["specify", "plan", "tasks", "analyze"])  # no second specify: the spec is written and READY
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "tasks", "analyze"])  # no second specify: the spec is written and READY
         self.assertEqual(self.gates(), ["g1", "g2", "g3"])
 
     def test_a_killed_composed_run_is_recovered_by_running_it_again(self):
@@ -380,7 +380,7 @@ class Composed(Base):
         self.assertEqual([p for p in pids if alive(p)], [])
         self.assertEqual(self.gates(), ["g1"])
         self.run_ok(SDD_EXISTING, ["1"] * 4)
-        self.assertEqual(self.stage_list(), ["specify", "plan", "plan", "tasks", "analyze"])
+        self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "plan", "tasks", "analyze"])
         self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
 
     def test_composed_workflow_respects_the_guardrails_of_every_stage(self):

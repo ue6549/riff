@@ -1,4 +1,4 @@
-# Riff Requirements Readiness Rubric — v0.5
+# Riff Requirements Readiness Rubric — v0.6
 
 **Status:** proposed, pending maintainer review (like the rest of `docs/adlc/`). The Specify and Clarify stages read this file. G1 is the developer's approval of the requirements.
 
@@ -84,7 +84,7 @@ Use the status the source itself states. Do not raise a proposed rule to approve
 
 **How far to read code depends on the stage.** The KB tells you where to look; it is not proof of what the code does now.
 - **Specify** starts from the KB. Read code narrowly, only where the request cannot be understood without it: does the API, prop or mechanism exist, what is its declared default, which existing mechanism does the request mean or build on. Do not investigate design.
-- **Clarify** is an independent, critical reviewer of the requirements, not only a processor of the Open Decisions that Specify left. It runs the steps of section 2 itself and reads source and tests as far as a requirements question needs: follow callers, registrations, bindings and configuration until the evidence is enough, then stop. Typical triggers: the question depends on the current behavior, default, identity or selection of an interface or resource; a KB claim is unchecked, contradicted or outdated; two sources disagree; a recommendation depends on behavior no evidence establishes; the spec assumes what an existing mechanism does. Record what you read, what you did not read and what the evidence shows.
+- **Clarify** is a requirements analyst: it finds what is unclear, missing, contradictory or wrongly assumed in the requirements, and settles it with the developer. It does not only process the Open Decisions that Specify left: it runs the steps of section 2 itself. It is not a code review or a design check, and it asks only what would change what is asked for, not only how it is built (planning notes, section 1). It reads only enough source and tests to ask the right question or to check a claim the spec depends on, then stops: tracing the whole path and choosing a design is Plan's job. Typical reasons to read: the question depends on the current behavior, default, identity or selection of an interface or resource; a KB claim is unchecked, contradicted or outdated; two sources disagree; a recommendation depends on behavior no evidence establishes; the spec assumes what an existing mechanism does. Record what you read, what you did not read and what the evidence shows.
 - **Plan** does the detailed investigation (algorithms, scheduling, performance, alternatives, migration). If planning shows that an approved requirement's intent, scope or acceptance must change, update the spec and bring that requirement back to G1. Implementation-only changes do not reopen G1.
 
 Rules for evidence:
@@ -97,33 +97,11 @@ Rules for evidence:
 - **Use only the labels above.** Your own reading, offered for the provider to confirm, is `REC`.
 - **An assumption that could change behavior is an Open Decision.** The same holds for scope, a default, compatibility, acceptance and how we test. An assumption may stay `UNCONFIRMED` only when being wrong would change none of these; say why. Every assumption and every `REC` the spec relies on is one line in *Assumptions*, with "If false"; the G1 approval screen shows them.
 
-## 4. Questioning and recommendation protocol
+## 4. Judging reasons
 
-Audience: an engineer or PM who may not know this subsystem. Use plain, direct language; define a technical term in the same sentence it appears.
-
-**Which questions, in what order**
-- Ask the question whose answer most changes acceptance behavior, platform scope, user-visible failure, compatibility, safety or the test oracle. Ask those first.
-- Do not walk the rubric top to bottom. Do not ask what an approved decision or the provider's own text already answers: read first, then ask.
-- One question at a time. Fewer, better questions.
-
-**Shape of an important question**
-1. **Where we are**: the problem in plain language (1–3 sentences), labelling evidence (`SRC`, etc.).
-2. **Question**: one clear interrogative ending in `?`, with its `OD-nnn` id after the `?`.
-3. **Why it matters**: what changes in acceptance, scope, risk or testing depending on the answer.
-4. **Options**: neutral and meaningfully different, each with what it means and its trade-off. Include "something else". Present in a neutral order; do not put a favored option first, mark it, or phrase one more attractively.
-5. **Engineering note**. When verified evidence (`SRC`/`TEST`, an `APPROVED` decision, or an `EXT-DOC` contract) makes one option better supported, give a recommendation here; do not default to "no recommendation" when evidence exists. Only if no evidence justifies one, or the question is pure product intent, write "No recommendation: <why>". The note is a `REC`: never record it as a requirement or call it approved. It states: the recommendation, its **basis** (source label + reference), **confidence** (High/Medium/Low) and what is unverified. It comes *after* the options.
-6. The provider decides. Free-text answers are welcome; there is no word limit on answers. A provider may accept the note ("go with your note"); record it as *provider accepted agent recommendation*.
-
-**After every answer**
-- Check it against all earlier answers, the FR/NFR/AC text and existing contracts and constraints. If it contradicts an earlier answer, stop, show both statements plainly and ask which holds. If it conflicts with an existing rule, handle it as in section 6. Do not silently pick a side.
-- Record the answer with label `PROVIDER` (name or role, date, question id). `PROVIDER` is not `APPROVED`: a provider's answer records a choice; approval of the spec (G1) is a separate human act, and a provider's preference does not by itself override an approved contract (section 6).
-- Record it: Clarifications log, the affected FR/NFR/AC/Scope/Readiness rows, and the Open Decision's status and answer/answerer/date.
+How to ask questions is part of the Clarify skill (`speckit.clarify`).
 
 **Rationale quality.** A rationale for an exception, a deferral, a scope cut or an API/behavior choice must say what consumer need, risk or trade-off it serves. A bare preference or convenience ("because I want to test it", "just to try", "for now") is recorded verbatim as stated but is not a sufficient justification for production API or behavior. Do not reject it and do not decide for the developer. Ask one follow-up: what need or risk does this serve, and would a narrower form serve it (a test-only or debug-only seam, an opt-in, a deferral with owner and acceptor)? Until a sufficient rationale or a narrower form is recorded, the item stays `OPEN` (rationale insufficient); a purely personal-test reason may justify a test-only or debug-only scope, not a public default.
-
-**Scope reductions**: if the provider asks for a simpler scope or to skip something, follow the rule in section 1 (record the request, run the risk tests, classify as an ordinary exclusion, a deferral with owner, or a contract conflict); record any exclusion explicitly.
-
-**Per-invocation limits**: the upstream `clarify` limit of 5 questions per invocation still applies. Unresolved consequential items stay `OPEN` and are reported as G1 blockers; the agent recommends running `/speckit-clarify` again. It never pretends the spec is complete.
 
 ## 5. Generated feature requirements checklist (G1 evidence)
 
@@ -177,8 +155,6 @@ Each part of a baseline row separated by `·` is its own item. Leave out items t
 - [ ] CHK002 Applicable performance targets are measurable. (performance, NFR-001, OD-003)
 ```
 
-**Updating it (Clarify).** After saving the spec: re-read every item against the current spec and set the box; correct references that changed (renamed, removed or superseded IDs, with the reason in the spec); drop an item that no longer applies and add one only for a new condition; keep the CHK IDs of the other items. Look for repeats: state each FR and NFR as trigger and outcome, compare every pair (not only the ones an item cites or the ones you edited), merge pairs with the same trigger and outcome (section 1, *State each behavior once*) and log the merge in Clarifications. Update the date and the spec's G1 Record. No second copy of the spec or the checklist.
-
 **Readiness result** (the spec's G1 Record): `NOT READY` if any box is `[ ]`, any Open Decision is `OPEN`, or any conflict is `OPEN`. `READY FOR G1 REVIEW` only when none remain. Decided conflicts and postponed decisions are listed under *Awaiting G1 confirmation*: they do not block review, and **G1 approval is a human decision the agent never records.**
 
 ## 6. Conflicts with existing contracts
@@ -190,10 +166,9 @@ Each part of a baseline row separated by `·` is its own item. Leave out items t
 1. **Identify and cite** the new requirement and the existing rule (ID and source).
 2. **Say the rule's status**: Approved, Proposed or Unconfirmed (section 3). If only part of a document is approved, say which part.
 3. **Explain in plain words** what each side would force, and what changes in acceptance, compatibility or risk.
-4. **Ask the developer about the rule itself**, with the three choices above. For an Approved rule, deviating needs an explicit exception. For a Proposed rule, ask too: keep it or change it. Never call a proposed rule approved, and do not skip it because it is only proposed. Do not hide the rule inside design options (for example "a singleton or a provider").
+4. **The developer decides**, with the three choices above. For an Approved rule, deviating needs an explicit exception. For a Proposed rule, the developer decides too: keep it or change it.
 5. **Record** it in *Contract Conflicts*: requirement, rule and status, the conflict in one line, options, the developer's choice and reason (`PROVIDER`), status, and whether the KB or an ADR needs updating. Keep the matching Open Decision until it is decided. Judge the reason (section 4, *Rationale quality*) before writing `DECIDED`.
-6. **Status**: `OPEN` (no choice yet, or the reason is not sufficient) → `DECIDED` (the developer chose and gave a sufficient reason; confirmation at G1 pending). Only a person confirms a conflict at G1. **The agent never writes `G1-CONFIRMED`.**
-7. **After an answer changes a requirement, check conflicts and extra work again.** An `Obligation:` note that the changed requirement can no longer satisfy becomes a conflict. A conflict the changed requirement no longer causes becomes `WITHDRAWN`: keep the row, write in its choice column what changed and which answer changed it, and make sure no current text still says the requirement breaks the rule. Later text may cite only active conflicts.
+6. **Status**: `OPEN` (no choice yet, or the reason is not sufficient) → `DECIDED` (the developer chose and gave a sufficient reason; confirmation at G1 pending). Only a person confirms a conflict at G1. **The agent never writes `G1-CONFIRMED`.** `WITHDRAWN` (the requirement no longer causes the conflict; the row is kept, and its choice column says what changed).
 
 A conflict about what the feature must do is decided during requirements and confirmed at G1. A conflict that only comes from a proposed technical solution belongs to the Plan stage: note it under *Planning notes*. A material conflict found after a gate sends the affected document back to that gate.
 

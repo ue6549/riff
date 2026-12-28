@@ -3,8 +3,8 @@ schema_version: "1.0"
 preset:
   id: "riff-requirements"
   name: "Riff Requirements Engineering"
-  version: "0.6.0"
-  description: "Riff speckit.specify (replaces the upstream text) and speckit.clarify (wraps it): requirements-readiness rubric, evidence labels, G1 requirements checklist."
+  version: "0.7.0"
+  description: "Riff speckit.specify and speckit.clarify (both replace the upstream text): requirements-readiness rubric, evidence labels, G1 requirements checklist."
   author: "Riff maintainers"
   repository: "https://example.invalid/riff-local-preset"
   license: "UNLICENSED"
@@ -22,8 +22,8 @@ provides:
     - type: "command"
       name: "speckit.clarify"
       file: "commands/speckit.clarify.md"
-      description: "Wrap clarify: rubric-driven scan, neutral plain-language questions, contradiction sweep, checklist reassessment"
-      strategy: "wrap"
+      description: "Riff clarify, trimmed from the upstream 1.5.1 text: challenge the spec, one full question at a time with a suggestion after neutral options, contradiction check, checklist reassessment"
+      strategy: "replace"
 
 tags:
   - "riff"

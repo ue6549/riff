@@ -54,9 +54,9 @@
       "installed_at": "2026-12-25T12:38:00.858515+00:00"
     },
     "riff-requirements": {
-      "version": "0.6.0",
+      "version": "0.7.0",
       "source": "local",
-      "manifest_hash": "sha256:ff693c9218896ab9719c17b0f6327b1e424c291cbd99380c8477c2bd7e4c55c2",
+      "manifest_hash": "sha256:91803c6d137f122d755c17a31c2ed9903ca104abfa817947cf692d93cf14d807",
       "enabled": true,
       "priority": 5,
       "registered_commands": {
@@ -79,7 +79,7 @@
           "speckit-clarify"
         ]
       },
-      "installed_at": "2026-12-27T18:28:17.098843+00:00"
+      "installed_at": "2026-12-28T01:38:59.578746+00:00"
     }
   }
 }

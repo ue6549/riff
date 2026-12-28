@@ -63,7 +63,7 @@ class WF(unittest.TestCase):
         self.assertEqual(code, 0, out[-1500:])
         self.assertEqual(self.r.tags(), ["riff/approval/%s/g1" % FID])
         sessions = self.r.sessions()
-        self.assertEqual([s["stage"] for s in sessions], ["specify"])
+        self.assertEqual([s["stage"] for s in sessions], ["specify", "clarify"])
         self.assertTrue(sessions[0]["has_tty"] and sessions[0]["stdout_tty"])
         order = self.r.step_order()
         self.assertLess(order.index("preflight"), order.index("init"))
@@ -71,7 +71,8 @@ class WF(unittest.TestCase):
         self.assertLess(order.index("specify-check"), order.index("ready"))
         self.assertLess(order.index("checkpoint"), order.index("approve-gate"))
         self.assertLess(order.index("approve-gate"), order.index("approve"))
-        self.assertNotIn("clarify-session", order)
+        self.assertLess(order.index("specify-check"), order.index("clarify-session"))  # nothing is open, and the new spec is still reviewed
+        self.assertLess(order.index("clarify-session"), order.index("ready"))
         self.assertIn("checkpoint(g1)", self.commits()[0])
         self.assertIn("Approval", self.r.git("tag", "-n9", "riff/approval/%s/g1" % FID).stdout.replace("approver", "Approval"))
 
@@ -140,7 +141,7 @@ class WF(unittest.TestCase):
         out, code = self.r.run(["resume", run_id], ["1", "1"])
         self.assertEqual(code, 0, out[-1500:])
         self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
-        self.assertEqual(len(self.r.sessions()), 2)
+        self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "specify", "clarify"])
         self.assertEqual(self.r.tags(), ["riff/approval/%s/g1" % FID])
 
     def test_clarify_that_changes_nothing_leaves_a_valid_incomplete_result_and_stops_at_readiness(self):
@@ -195,7 +196,7 @@ class WF(unittest.TestCase):
         self.assertIn("HEAD moved", out)
 
     def test_hook_denies_prohibited_operations_without_blocking_legitimate_work(self):
-        self.r.set_modes(specify="probe-denials")
+        self.r.set_modes(specify="probe-denials", clarify="noop")
         before = sha(self.r.path("docs/readme.md"))
         out, code = self.r.run(NEW, ["2"])
         denials = [c for c in self.r.calls() if "tool" in c]
@@ -267,7 +268,7 @@ class WF(unittest.TestCase):
                 out, code = self.r.run(G1, ["1", "1"])
                 self.assertEqual(code, 0, out[-1500:])
                 self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
-                self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "specify"])
+                self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "specify", "clarify"])
                 self.assertEqual(self.r.tags(), ["riff/approval/%s/g1" % FID])
 
     def test_clarify_killed_midway_keeps_the_spec_and_running_the_stage_again_starts_a_fresh_session(self):
@@ -402,10 +403,10 @@ class WF(unittest.TestCase):
         out, code = self.r.run(NEW, [])
         self.assertNotEqual(code, 0)
         run_id = self.r.runs()[-1]
-        self.r.g1_files()  # the developer fixes the files
+        self.r.g1_files(reviewed=False)  # the developer fixes the files
         out, code = self.r.run(["resume", run_id], ["1", "1"])
         self.assertEqual(code, 0, out[-1500:])
-        self.assertEqual(len(self.r.sessions()), 1)  # resume repeated the check; it did not start another session
+        self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "clarify"])  # the check is repeated, not Specify; Clarify reviews the spec
         self.assertEqual(self.r.tags(), ["riff/approval/%s/g1" % FID])
 
     def test_after_a_rejection_resume_does_not_re_ask_but_running_the_stage_again_can_approve(self):
@@ -499,7 +500,7 @@ class WF(unittest.TestCase):
         out, code = self.r.run(SDD, ["1"] * 6, timeout=300)
         self.assertEqual(code, 0, out[-2000:])
         self.assertEqual(self.tag_kinds(), ["approval/g1", "approval/g2", "approval/g3"])
-        self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "plan", "tasks", "analyze"])
+        self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "clarify", "plan", "tasks", "analyze"])
         order = self.r.step_order()
         self.assertLess(order.index("approve"), order.index("plan-session"))
         composed = open(self.r.path(".specify/workflows/riff-sdd/workflow.yml")).read()
@@ -511,7 +512,7 @@ class WF(unittest.TestCase):
         out, code = self.r.run(SDD, ["1", "2"], timeout=120)
         self.assertNotEqual(code, 0)
         self.assertEqual(self.r.tags(), [])
-        self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify"])
+        self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "clarify"])
 
     def test_planning_feedback_round_trip(self):
         self.prime_g1()

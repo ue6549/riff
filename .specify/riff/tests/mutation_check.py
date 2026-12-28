@@ -125,6 +125,16 @@ MUTATIONS = [
      ["test_readiness.Launcher"]),
     ("the question hides that there are more problems", "stages.py", "    if len(reasons) > 6:", "    if False:",
      ["test_readiness.Question"]),
+    ("a new spec with nothing open is never reviewed", "stages.py", "        reasons.append(NOT_REVIEWED)", "        pass",
+     ["test_review.Records"]),
+    ("a session that ended badly counts as a review", "launch.py", "e.get(\"stage\") == \"clarify\" and ended_normally(e) and", "e.get(\"stage\") == \"clarify\" and",
+     ["test_review.Records"]),
+    ("a spec written again keeps its old review", "launch.py", " and e.get(\"started_at\", 0) > written for e in mine)", " for e in mine)",
+     ["test_review.Records"]),
+    ("the missing review is passed on as a fault to fix", "stages.py", "        return [r for r in route[\"reasons\"] if r != NOT_REVIEWED]", "        return route[\"reasons\"]",
+     ["test_review.Records"]),
+    ("the developer is not told why Clarify starts", "stages.py", "        note = \"Clarify runs because %s.\" % NOT_REVIEWED", "        note = \"\"",
+     ["test_review.Once.test_nothing_open_still_gets_one_clarify_and_no_second_one"]),
 ]
 
 

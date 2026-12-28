@@ -1,5 +1,7 @@
 """Builders for valid (and deliberately broken) SDD artifacts, plus a disposable git repository."""
 import os
+import uuid
+import time
 import shutil
 import subprocess
 import sys
@@ -282,9 +284,19 @@ class Repo(object):
         from riffsdd.common import Feature
         return Feature(self.root, fid)
 
-    def g1_files(self, fid="001-cache-count", **kw):
+    def g1_files(self, fid="001-cache-count", reviewed=True, **kw):
+        """A written specification and checklist. By default Clarify has already run for it, as for any spec that reached G1."""
         self.write("specs/%s/spec.md" % fid, spec(**kw))
         self.write("specs/%s/checklists/requirements.md" % fid, checklist())
+        if reviewed:
+            self.session(fid, "clarify")
+
+    def session(self, fid, stage, **changed):
+        """A session record as the launcher writes it; by default one that ended normally."""
+        from riffsdd import scope
+        record = dict({"feature": fid, "stage": stage, "status": "ended", "termination": "exited", "exit_code": 0, "started_at": time.time(),
+                       "run_id": "fixture", "attempt": 1, "session": str(uuid.uuid4())}, **changed)
+        scope.save(self.root, record["session"], record)
 
     def g2_files(self, fid="001-cache-count", **kw):
         self.write("specs/%s/plan.md" % fid, plan(**kw))

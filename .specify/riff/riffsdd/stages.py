@@ -200,6 +200,9 @@ def check_errors(feature, stage):
     return [m for _c, m, _a in report.errors]
 
 
+NOT_REVIEWED = "this spec has not been reviewed yet"  # a written spec gets one Clarify session even when nothing in it is open
+
+
 def route_g1(root, feature, revise=False):
     reasons = []
     spec = feature.path("spec.md")
@@ -217,6 +220,8 @@ def route_g1(root, feature, revise=False):
     if not info.get("readiness", "").startswith("READY FOR G1 REVIEW"):
         reasons.append("readiness is %r" % info.get("readiness", "missing")[:40])
     reasons.extend("a check failed: " + error for error in check_errors(feature, "clarify"))
+    if not launch.reviewed(root, feature.id):
+        reasons.append(NOT_REVIEWED)
     return {"run_specify": False, "run_clarify": bool(reasons), "reasons": reasons, "open_feedback": [e["id"] for e in rf]}
 
 
@@ -224,7 +229,7 @@ def incomplete(root, feature, stage):
     """Why a finished session left work to do (empty list: nothing to do, or a blocked outcome the workflow routes). Used to offer another session."""
     if stage == "clarify":
         route = route_g1(root, feature)
-        return route["reasons"] if route["run_clarify"] else []
+        return [r for r in route["reasons"] if r != NOT_REVIEWED]  # a session that has yet to end normally is not something to fix
     if stage == "plan":
         _report, info = validate.validate_g2(feature)
         if info.get("outcome") == validate.G2_OUTCOMES[1]:
@@ -272,7 +277,7 @@ def _documents(root, feature):
     return {rel: approval.blob(root, rel) for rel in approval.list_files(root, feature)}
 
 
-def run_sessions(root, feature, stage, run_id, description=""):
+def run_sessions(root, feature, stage, run_id, description="", revise=False):
     """One session, then another for as long as the developer asks. Each session is told what is wrong or unfinished right now.
     Stops when nothing is left, when the developer pauses, or when the same problem comes back with no document changed."""
     findings = feedback_for(root, feature, stage)  # computed once: later sessions of this run are handed the same findings
@@ -281,8 +286,12 @@ def run_sessions(root, feature, stage, run_id, description=""):
     if not problems and stage != "specify" and launch.next_attempt(root, run_id, stage) > 1:
         problems = incomplete(root, feature, stage)  # continuing after a pause or a crash: say what is still unfinished
     again = "specify workflow resume %s" % run_id
+    note = ""
+    if stage == "clarify" and route_g1(root, feature, revise)["reasons"] == [NOT_REVIEWED]:
+        note = "Clarify runs because %s." % NOT_REVIEWED
     while True:
-        launch.launch(root, stage, feature, run_id, description, findings, problems=problems)
+        launch.launch(root, stage, feature, run_id, description, findings, problems=problems, note=note)
+        note = ""
         if stage == "specify":
             return  # the next workflow step checks the result; if it fails it stops there and prints the problem
         try:
@@ -373,7 +382,7 @@ def post_session(root, feature, run_id, stage):
     if ev.get("status") != "ended":
         raise Fail("session did not finish", "session %s has status %r (it was interrupted before the launcher could record the end)" % (sid[:8], ev.get("status")), None,
                    recovery(run_id, stage, feature.id))
-    if ev.get("termination") != "exited" or ev.get("exit_code") != 0:
+    if not launch.ended_normally(ev):
         raise Fail("session did not complete normally", "termination=%s exit_code=%s" % (ev.get("termination"), ev.get("exit_code")), None, recovery(run_id, stage, feature.id))
     policy = pol.load_policy()
     sp = pol.StagePolicy(policy, stage, feature.rel)

@@ -53,6 +53,19 @@ def latest_evidence(root, run_id, stage):
     return max(found, key=lambda e: e.get("attempt", 0)) if found else None
 
 
+def ended_normally(ev):
+    """A session the launcher saw through to the end: not interrupted, not terminated, exit code 0."""
+    return ev.get("status") == "ended" and ev.get("termination") == "exited" and ev.get("exit_code") == 0
+
+
+def reviewed(root, feature_id):
+    """Whether a Clarify session of this feature ended normally since its last Specify session, that is, since the spec was written.
+    Read from the session records, which live in this clone only: on another computer the answer is no, and Clarify runs once more."""
+    mine = [e for e in iter_evidence(root) if e.get("feature") == feature_id]
+    written = max((e.get("started_at", 0) for e in mine if e.get("stage") == "specify"), default=0)
+    return any(e.get("stage") == "clarify" and ended_normally(e) and e.get("started_at", 0) > written for e in mine)
+
+
 def hook_command(root):
     return "env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=%s %s -B -m riffsdd hook" % (shell_quote(os.path.join(root, ".specify", "riff")), shell_quote(sys.executable))
 
@@ -201,7 +214,8 @@ def tool_use_count(sid, root=None):
 
 STAGE_PERSONA = {
     "specify": "You are a requirements analyst defining what must be delivered. Skill: /speckit-specify.",
-    "clarify": "You are a requirements analyst resolving open requirements with the developer. Skill: /speckit-clarify.",
+    "clarify": "You are a requirements analyst. You find what is unclear, missing, contradictory or wrongly assumed in the requirements, "
+               "and settle it with the developer. Skill: /speckit-clarify.",
     "plan": "You are a software architect and test architect producing the plan, research and test plan. Skill: /speckit-plan.",
     "tasks": "You are an engineering lead turning the approved requirements, plan and test plan into an ordered task list an executor can follow without redesign. Skill: /speckit-tasks.",
     "analyze": "You are an independent engineering reviewer assessing the requirements, plan, test plan and tasks together, writing only your analysis. Skill: /speckit-analyze.",
@@ -270,7 +284,7 @@ def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, 
         initial_prompt(stage, feature, description, feedback_text, problems)]
 
 
-def launch(root, stage, feature, run_id, description="", feedback_text="", timeout=None, claude="claude", problems=()):
+def launch(root, stage, feature, run_id, description="", feedback_text="", timeout=None, claude="claude", problems=(), note=""):
     from .common import current_branch
     policy = pol.load_policy()
     if not sys.stdin.isatty():
@@ -301,6 +315,8 @@ def launch(root, stage, feature, run_id, description="", feedback_text="", timeo
     args = session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems)
     state = {"reason": None}
     tty = open(tty_path, "w")
+    if note:
+        tty.write("\n[riff] %s" % note)
     tty.write("\n[riff] starting %s session | feature %s | workflow run %s | session %s (attempt %d). Type /exit when the agent says it is finished.\n" % (stage, feature.id, run_id, sid[:8], attempt))
     tty.flush()
     child = subprocess.Popen(args, stdin=None, stdout=tty, stderr=tty, cwd=root, env=env,

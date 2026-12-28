@@ -131,7 +131,7 @@ def run(argv=None):
         notify("riff: next step for %s: %s: %s" % (feature.id, result["target"].upper(), result["message"]))
         print(dumps(result))
     elif args.cmd == "launch":
-        stages.run_sessions(root, _feature(root, args), args.stage, _run_id(), env.get("RIFF_DESCRIPTION", ""))
+        stages.run_sessions(root, _feature(root, args), args.stage, _run_id(), env.get("RIFF_DESCRIPTION", ""), _revise())
     elif args.cmd == "post-session":
         feature = _feature(root, args)
         res = stages.post_session(root, feature, _run_id(), args.stage)

@@ -7,7 +7,7 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: github-spec-kit
   source: preset:riff-requirements
-  version: 0.6.0
+  version: 0.7.0
 user-invocable: true
 disable-model-invocation: false
 ---
