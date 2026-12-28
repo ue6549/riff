@@ -130,7 +130,8 @@
 ### Open Decisions
 
 <!-- One record for each decision, and nowhere else: the question, why it matters, the options in a few words, the developer's answer in their own
-     words, who and when. Status: OPEN | ANSWERED | ACCEPTED-DEFERRAL | WITHDRAWN. OPEN blocks G1. -->
+     words, who and when. Status: OPEN | ANSWERED | ACCEPTED-DEFERRAL | WITHDRAWN. OPEN blocks G1. An answered row writes the last column as
+     `2026-01-31, <name>: <their answer>`. -->
 
 | ID | Question | Why it matters (acceptance / scope / compat / safety / oracle) | Options and consequences | Status | Answer, answerer, date |
 |---|---|---|---|---|---|

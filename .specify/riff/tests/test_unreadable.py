@@ -6,7 +6,7 @@ from riffsdd import docs, questions, validate
 
 SPEC = "specs/001-cache-count/spec.md"
 PLAN = "specs/001-cache-count/plan.md"
-CONFLICTS = "| ID | Conflict | Developer's choice and rationale | Status |\n|---|---|---|---|\n| %s | A default is added that rule 3 forbids | keep the rule | %s |"
+CONFLICTS = "| ID | Conflict | Developer's choice and rationale | Status |\n|---|---|---|---|\n| %s | A default is added that rule 3 forbids | keep the rule (Dana, 2026-12-28) | %s |"
 
 
 class Base(unittest.TestCase):
@@ -69,7 +69,7 @@ class Identifier(Base):
             self.assert_stops(validate.validate_g1(self.f, strict=False), "line ", "OD-001")
 
     def test_a_row_outside_a_table_with_a_header_is_not_skipped(self):
-        self.edit(SPEC, "| answered by provider |", "| answered by provider |\n\n| OD-002 | Second question | x | a | OPEN | |")
+        self.edit(SPEC, "| 2026-12-22, maintainer: a |", "| 2026-12-22, maintainer: a |\n\n| OD-002 | Second question | x | a | OPEN | |")
         self.assert_stops(validate.validate_g1(self.f, strict=False), "line ", "OD-002")
 
 

@@ -378,7 +378,7 @@ class Reviewed(Base):
                 stages.check_answered_entries_closed(self.r.root, self.f, stage, "run")
             self.assertIn("answered feedback was left open", caught.exception.title)
         # closed, or superseded by a new id, is fine
-        self.r.g2_files(outcome="BLOCKED — REQUIREMENTS CLARIFICATION", rf=[("RF-01", "RESOLVED (2026-12-23: superseded by RF-02)"), ("RF-02", "OPEN")], blockers="RF-02")
+        self.r.g2_files(outcome="BLOCKED — REQUIREMENTS CLARIFICATION", rf=[("RF-01", "RESOLVED (2026-12-23, planning session: superseded by RF-02)"), ("RF-02", "OPEN")], blockers="RF-02")
         stages.check_answered_entries_closed(self.r.root, self.f, "plan", "run")
 
     def test_template_samples_are_not_live_entries(self):

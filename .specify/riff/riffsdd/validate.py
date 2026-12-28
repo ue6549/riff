@@ -7,7 +7,7 @@ markers, and the feedback entries. A control record it cannot read stops the gat
 traceability or matrix contents.
 
 Once a spec says it is ready, and again before approval, G1 also checks that nothing was closed by a word alone: every readiness area is
-filled in, a settled Open Decision or conflict says how it was settled, a postponed one says why, by whom and when, and every assumption line
+filled in, an answered Open Decision or a settled conflict says what, who and when, a postponed one says why, by whom and when, and every assumption line
 can be read.
 
 Two strengths: lenient (after a session: a valid incomplete outcome is accepted) and strict (before approval: ready and nothing open)."""
@@ -30,6 +30,7 @@ NOTHING_RE = re.compile(r"^(|none|none found|none yet|not yet|n/?a|tbd|pending|u
 AREA_STATUSES = ("covered", "open", "not applicable")
 DEFERRAL_COLUMNS = ("reason", "risk", "owner", "accepted by", "date")  # how the headings of `Accepted Risks and Deferrals` start
 NOT_A_PERSON = ("agent", "the agent")
+NEVER_INVENT = "Never make up a name, a date or a decision: if nobody decided, set it back to OPEN."
 
 
 class Report(object):
@@ -191,11 +192,22 @@ def _settled_problems(body, report, artifact):
         if word and not written(_cell(row["cells"], "answer")):
             report.error("ANSWER_MISSING", "line %d: %s is %s but its `Answer, answerer, date` column is empty or says None. Do not invent an answer: "
                          "if there is none, set it back to OPEN." % (row["line"], row["id"], word), artifact)
+        elif word == "ANSWERED":
+            lacking = docs.settled_lacks(_cell(row["cells"], "answer"), person=True)
+            if lacking:
+                report.error("SETTLED_INCOMPLETE", "line %d: %s is ANSWERED but its `Answer, answerer, date` column does not say %s. Write `2026-01-31, "
+                             "<name>: <their answer>`. %s" % (row["line"], row["id"], ", ".join(lacking), NEVER_INVENT), artifact)
     for row in docs.register_rows(docs.section_lines(body, "Contract Conflicts"), "CON")[0]:
         match = CONFLICT_STATUS_RE.match(row["status"] or "")
         if not match or match.group(1).upper() == "OPEN":
             continue
-        if not written(next((value for name, value in row["cells"].items() if "choice" in name), "")):
+        choice = next((value for name, value in row["cells"].items() if "choice" in name), "")
+        if written(choice) and match.group(1).upper() != "WITHDRAWN":
+            lacking = docs.settled_lacks(choice, person=True)
+            if lacking:
+                report.error("SETTLED_INCOMPLETE", "line %d: conflict %s is %s but its choice column does not say %s. Write `2026-01-31, <name>: <what was "
+                             "chosen and why>`. %s" % (row["line"], row["id"], match.group(1).upper(), ", ".join(lacking), NEVER_INVENT), artifact)
+        if not written(choice):
             report.error("CHOICE_MISSING", "line %d: conflict %s is %s but its `Developer's choice and rationale` column is empty or says None. Do not invent "
                          "a choice or a reason: if nobody chose, set it back to OPEN." % (row["line"], row["id"], match.group(1).upper()), artifact)
 
@@ -342,10 +354,11 @@ def feedback_entries(text, prefix, section):
             continue
         read_until = next((n - 1 for later, t, n in marks[index + 1:] if later <= level or start_re.match(docs.plain(t).lstrip("[ "))), len(lines))
         fields = {k: docs.plain(v[0]) for k, v in docs.record_fields("\n".join(lines[number:read_until])).items()}
-        status = fields.get("Status", "").upper()
+        written_status = fields.get("Status", "")
+        status = written_status.upper()
         if match.group(2).startswith("["):  # the template's unfilled example
             continue
-        out.append({"id": match.group(1), "line": number, "title": match.group(2).strip(), "status": status,
+        out.append({"id": match.group(1), "line": number, "title": match.group(2).strip(), "status": status, "status_text": written_status,
                     "severity": fields.get("Severity", "").upper(),
                     "stage_text": fields.get("Responsible stage", ""), "stage": stage_of(fields.get("Responsible stage", "")),
                     "question": fields.get("Question or decision needed", "")})
@@ -370,10 +383,54 @@ def af_entries(text):
     return feedback_entries(text, "AF", "Findings")
 
 
+def _settled(report, artifact, line, subject, rest, word, person=False, what_elsewhere=False):
+    """Report a DECIDED, RESOLVED or HUMAN-DECIDED entry that does not say the date, who and what."""
+    lacking = docs.settled_lacks(rest, person, what_elsewhere)
+    if lacking:
+        form = "%s (<name>, 2026-01-31)" % word if what_elsewhere else "%s (2026-01-31, <%s>: <%s>)" % (
+            word, "name" if person else "who", "what was chosen" if person else "what changed")
+        report.error("SETTLED_INCOMPLETE", "line %d: %s is %s but does not say %s. Write `%s`. %s"
+                     % (line, subject, word, ", ".join(lacking), form, NEVER_INVENT), artifact)
+
+
+def _after(status, word):
+    """What follows the status word, or None when the status is another one."""
+    match = re.match(r"%s(?![\w-])" % word, status, re.I)
+    return status[match.end():] if match else None
+
+
+def _plan_settled_problems(body, report, artifact):
+    """Once the plan says it is ready: each human decision says the date, a person and what, and each `Verified` assumption names its proof."""
+    for row in docs.register_rows(docs.section_lines(body, "Human Decisions Required"), "HD")[0]:
+        rest = _after(row["status"] or "", "DECIDED")
+        if rest is not None:
+            _settled(report, artifact, row["line"], "human decision %s" % row["id"], rest, "DECIDED", person=True)
+    for header, rows in docs.numbered_rows(docs.section_lines(body, "Design Decisions"))[0]:
+        for number, cells in rows:
+            for cell in cells:
+                rest = _after(docs.plain(cell), "HUMAN-DECIDED")
+                if rest is not None:
+                    _settled(report, artifact, number, "design decision %s" % (docs.plain(cells[0]) or "(no ID)"), rest, "HUMAN-DECIDED",
+                             person=True, what_elsewhere=True)
+    for header, rows in docs.numbered_rows(docs.section_lines(body, "Assumptions Relied On"))[0]:
+        names = [docs.plain(h).lower() for h in header]
+        status_at = next((i for i, h in enumerate(names) if "status" in h), None)
+        proof_at = next((i for i, h in enumerate(names) if h.startswith("evidence")), None)
+        for number, cells in rows:
+            if status_at is None or len(cells) <= status_at or _after(docs.plain(cells[status_at]), "Verified") is None:
+                continue
+            if proof_at is None or len(cells) <= proof_at or not docs.proof_written(cells[proof_at]):
+                report.error("UNPROVEN_ASSUMPTION", "line %d: %s is marked Verified but its evidence column does not say what proves it. Name the research "
+                             "row (E-01), the source line (`file:lines`), test file or ADR, or mark it Unverified and the plan DRAFT. A knowledge base entry or a "
+                             "Markdown document does not prove it."
+                             % (number, docs.plain(cells[0]) or "an assumption"), artifact)
+
+
 def validate_g2(feature, strict=False, spec_ids=None):
     """Lenient: plan.md exists, carries a recognizable outcome, and its feedback records are readable. A blocked or draft plan is a valid result;
     technical sections and test-plan.md may be incomplete. Strict (before approval): ready, nothing open, both mandatory artifacts present.
-    `spec_ids` only feeds an advisory warning."""
+    Once the plan says it is ready, and before approval: every settled entry says the date, who and what, every `Verified` assumption names
+    its proof, and every requirement id of the spec is written in the plan or the test plan."""
     report = Report()
     plan_rel, tp_rel = feature.relpath("plan.md"), feature.relpath("test-plan.md")
     if not _present(feature, "plan.md"):
@@ -388,7 +445,7 @@ def validate_g2(feature, strict=False, spec_ids=None):
     open_rf = [r for r in rfs if r["status"].startswith("OPEN")]
     for r in rfs:
         if not (r["status"].startswith("OPEN") or r["status"].startswith("RESOLVED")):
-            report.error("RF_STATUS", "line %d: %s has status %r; use `OPEN` or `RESOLVED (<date>: what the spec now says)`" % (r["line"], r["id"], r["status"][:40]), plan_rel)
+            report.error("RF_STATUS", "line %d: %s has status %r; use `OPEN` or `RESOLVED (<date>, <who>: what the spec now says)`" % (r["line"], r["id"], r["status"][:40]), plan_rel)
     if outcome == G2_OUTCOMES[0] and not open_rf:
         report.error("BLOCKED_WITHOUT_FEEDBACK", "the outcome is BLOCKED but no `### RF-nn` entry with `Status: OPEN` is recorded, so clarification has nothing to read", plan_rel)
     open_hd = []
@@ -406,13 +463,23 @@ def validate_g2(feature, strict=False, spec_ids=None):
         report.warn("FEEDBACK_OUTCOME", "%s is OPEN but the outcome is not BLOCKED" % ", ".join(r["id"] for r in open_rf), plan_rel)
     if ready and (open_hd or blockers_line == "listed") and not strict:
         report.warn("READY_CLAIM", "the record says READY but decisions or blockers are open", plan_rel)
+    if ready or strict:
+        _plan_settled_problems(docs.uncomment(plan), report, plan_rel)
+        for r in rfs:
+            rest = _after(r["status_text"], "RESOLVED")
+            if rest is not None:
+                _settled(report, plan_rel, r["line"], r["id"], rest, "RESOLVED")
+    spec_ids = spec_ids_of(feature) if spec_ids is None else spec_ids
     if outcome is not None and outcome != G2_OUTCOMES[0] and spec_ids:
-        mentioned = set(re.findall(r"\bN?FR-\d{3}[a-z]*\b", docs.clean(plan)))
-        if _present(feature, "test-plan.md"):
-            mentioned |= set(re.findall(r"\bN?FR-\d{3}[a-z]*\b", docs.clean(docs.read_text(feature.path("test-plan.md")))))
+        texts = [plan] + ([docs.read_text(feature.path("test-plan.md"))] if _present(feature, "test-plan.md") else [])
+        mentioned = set(re.findall(r"\bN?FR-\d{3}[a-z]*\b", "\n".join(docs.uncomment(t) for t in texts)))
         missing = sorted(set(spec_ids) - mentioned)
         if missing:
-            report.warn("TRACEABILITY", "advisory: the plan and test plan never mention %s. Complete traceability is still required (agent self-review, reviewer)" % ", ".join(missing), plan_rel)
+            said = "the plan and test plan never mention %s. Give each a design part and a test, or a named gap, and write each ID (a range does not count)" % ", ".join(missing)
+            if ready or strict:
+                report.error("TRACEABILITY", said, plan_rel)
+            else:
+                report.warn("TRACEABILITY", "advisory: " + said, plan_rel)
     if strict:
         if not _present(feature, "test-plan.md"):
             report.error("MISSING_ARTIFACT", "test-plan.md is missing or empty", tp_rel)
@@ -423,7 +490,7 @@ def validate_g2(feature, strict=False, spec_ids=None):
         if open_rf:
             report.error("OPEN_FEEDBACK", "requirements feedback is OPEN: " + ", ".join(r["id"] for r in open_rf), plan_rel)
         if open_hd:
-            report.error("OPEN_DECISION", "human decisions still open: %s. Each needs `DECIDED (who, date)` or `WITHDRAWN (why)`." % ", ".join(open_hd), plan_rel)
+            report.error("OPEN_DECISION", "human decisions still open: %s. Each needs `DECIDED (<date>, <name>: what was chosen)` or `WITHDRAWN (why)`." % ", ".join(open_hd), plan_rel)
     return report, {"outcome": outcome, "open_rf": [r["id"] + ": " + r["title"] for r in open_rf], "open_decisions": open_hd}
 
 
@@ -437,12 +504,15 @@ def _heading_problems(problems, report, artifact):
         report.error("FEEDBACK_HEADING", "line %d: %s" % (number, message), artifact)
 
 
-def _check_entries(entries, report, artifact, allowed_stages, severity=False):
+def _check_entries(entries, report, artifact, allowed_stages, severity=False, settled=False):
     for e in entries:
         if not (e["status"].startswith("OPEN") or e["status"].startswith("RESOLVED")):
-            report.error("FEEDBACK_STATUS", "line %d: %s has status %r; use `OPEN` or `RESOLVED (<date>: what changed)`" % (e["line"], e["id"], e["status"][:40]), artifact)
+            report.error("FEEDBACK_STATUS", "line %d: %s has status %r; use `OPEN` or `RESOLVED (<date>, <who>: what changed)`" % (e["line"], e["id"], e["status"][:40]), artifact)
         if e["stage"] not in allowed_stages:
             report.error("FEEDBACK_STAGE", "%s has Responsible stage %r; use one of: %s" % (e["id"], e["stage_text"][:30], ", ".join(sorted(allowed_stages))), artifact)
+        rest = _after(e["status_text"], "RESOLVED") if settled else None
+        if rest is not None:
+            _settled(report, artifact, e["line"], e["id"], rest, "RESOLVED")
         if severity and e["severity"] not in ("MATERIAL", "ADVISORY"):
             report.error("FEEDBACK_SEVERITY", "%s has Severity %r; use MATERIAL or ADVISORY" % (e["id"], e["severity"][:20]), artifact)
     ids = [e["id"] for e in entries]
@@ -463,7 +533,7 @@ def validate_tasks(feature, strict=False):
     _open_blockers(text, report, rel, strict)
     entries, problems = tf_entries(text)
     _heading_problems(problems, report, rel)
-    _check_entries(entries, report, rel, {"requirements", "design", "verification"})
+    _check_entries(entries, report, rel, {"requirements", "design", "verification"}, settled=strict or outcome == TASKS_OUTCOMES[2])
     open_tf = [e for e in entries if e["status"].startswith("OPEN")]
     items = len(TASK_ITEM_RE.findall(docs.clean(text)))
     if outcome == TASKS_OUTCOMES[0] and not open_tf:
@@ -495,7 +565,8 @@ def validate_analysis(feature, strict=False):
     _open_blockers(text, report, rel, strict)
     entries, problems = af_entries(text)
     _heading_problems(problems, report, rel)
-    _check_entries(entries, report, rel, {"requirements", "design", "verification", "tasks"}, severity=True)
+    _check_entries(entries, report, rel, {"requirements", "design", "verification", "tasks"}, severity=True,
+                   settled=strict or outcome == ANALYSIS_OUTCOMES[2])
     open_entries = [e for e in entries if e["status"].startswith("OPEN")]
     material = [e for e in open_entries if e["severity"] == "MATERIAL"]
     advisory = [e for e in open_entries if e["severity"] == "ADVISORY"]
@@ -519,7 +590,7 @@ def earliest_stage(entries):
 
 
 def spec_ids_of(feature):
-    """Requirement ids the spec defines (`**FR-001**`, `**NFR-002a**`), for the advisory traceability warning only."""
+    """Requirement ids the spec defines (`**FR-001**`, `**NFR-002a**`)."""
     if not os.path.isfile(feature.path("spec.md")):
         return set()
     return set(re.findall(r"\*\*(N?FR-\d{3}[a-z]*)\*\*", docs.clean(docs.read_text(feature.path("spec.md")))))

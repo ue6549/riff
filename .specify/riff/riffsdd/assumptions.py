@@ -1,8 +1,9 @@
 """What an approval screen shows before the developer approves: which part of the file to read, postponed decisions, rule conflicts that were
 decided, assumptions and agent suggestions, unconfirmed and confirmed, and points to look at (G1), and the plan's assumptions that are not
-proven (G2). A line that cannot be read is shown as written, never dropped."""
+proven and its decisions recorded as made by a person (G2). A line that cannot be read is shown as written, never dropped."""
 from __future__ import annotations
 
+import os
 import re
 
 from . import docs, validate
@@ -107,6 +108,7 @@ def plan_lines(text):
         names = [docs.plain(h).lower() for h in header]
         status_at = next((i for i, h in enumerate(names) if "status" in h), None)
         text_at = next((i for i, h in enumerate(names) if h.startswith("assumption")), None)
+        proof_at = next((i for i, h in enumerate(names) if h.startswith("evidence")), None)
         for number, cells in rows:
             if all(not docs.plain(c) or _NONE.match(docs.plain(c)) or docs.plain(c) == "-" for c in cells):
                 continue
@@ -115,8 +117,10 @@ def plan_lines(text):
                 continue
             status = docs.plain(cells[status_at])
             if re.match(r"verified(?![\w-])", status, re.I):
-                proven += 1
-                continue
+                if proof_at is not None and docs.proof_written(cells[proof_at]):
+                    proven += 1
+                    continue
+                status = "marked Verified, but nothing is written that proves it"
             where = "plan.md line %d" % number
             found.append("    %s: %s [%s]" % (docs.plain(cells[0]), _short(cells[text_at], where), _short(status or "no status", where)))
             rest = " ".join(c for i, c in enumerate(cells) if i not in (0, text_at, status_at)).strip()
@@ -137,6 +141,24 @@ def plan_lines(text):
     if proven:
         out.append("  (%d assumption(s) marked Verified are not listed.)" % proven)
     return out
+
+
+def decision_lines(text):
+    """One line for each decision the plan records as made by a person."""
+    body = docs.uncomment(text)
+    out = []
+    for section, wanted, label in (("Human Decisions Required", "DECIDED", "question"), ("Design Decisions", "HUMAN-DECIDED", "decision")):
+        for header, rows in docs.numbered_rows(docs.section_lines(body, section))[0]:
+            names = [docs.plain(h).lower() for h in header]
+            said_at = next((i for i, h in enumerate(names) if h.startswith(label)), 1)
+            for number, cells in rows:
+                status = next((docs.plain(c) for c in cells if re.match(r"%s(?![\w-])" % wanted, docs.plain(c), re.I)), None)
+                if status and len(cells) > said_at:
+                    where = "plan.md line %d" % number
+                    out.append("    %s: %s -> %s" % (docs.plain(cells[0]), _short(cells[said_at], where), _short(status, where)))
+    if not out:
+        return ["Decisions recorded as made by a person: none."]
+    return ["DECISIONS RECORDED AS MADE BY A PERSON. Check that each one is yours:"] + out
 
 
 def reading_lines(text, rel):
@@ -181,9 +203,10 @@ def for_gate(feature, gate):
     name = "spec.md" if gate == "g1" else "plan.md"
     text = docs.read_text(feature.path(name))
     lines = []
-    if gate == "g1":
-        lines += reading_lines(text, feature.relpath(name))
-    parts = (deferral_lines, conflict_lines, spec_lines, attention_lines) if gate == "g1" else (plan_lines,)
+    lines += reading_lines(text, feature.relpath(name))
+    if gate == "g2" and os.path.isfile(feature.path("test-plan.md")):
+        lines += reading_lines(docs.read_text(feature.path("test-plan.md")), feature.relpath("test-plan.md"))
+    parts = (deferral_lines, conflict_lines, spec_lines, attention_lines) if gate == "g1" else (decision_lines, plan_lines)
     for part in parts:
         lines += part(text)
     return "\n".join(lines)

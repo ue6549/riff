@@ -243,22 +243,27 @@ class G2(unittest.TestCase):
         self.assertIn("NOT_READY", codes(self.run_g2(True)[0]))
         self.r.g2_files(hd=[("HD-01", "OPEN")])
         self.assertIn("OPEN_DECISION", codes(self.run_g2(True)[0]))
-        self.r.g2_files(hd=[("HD-01", "DECIDED (2026-12-22)")])
+        self.r.g2_files(hd=[("HD-01", "DECIDED (2026-12-22, Dana: option a)")])
         self.assertTrue(self.run_g2(True)[0].ok)
         self.r.g2_files(blockers="TQ-01")
         self.assertIn("UNRESOLVED", codes(self.run_g2(True)[0]))
 
     def test_resolved_feedback_allows_ready(self):
-        self.r.g2_files(rf=[("RF-01", "RESOLVED (2026-12-22: spec says 0)")])
+        self.r.g2_files(rf=[("RF-01", "RESOLVED (2026-12-22, planning session: spec says 0)")])
         self.assertTrue(self.run_g2(True)[0].ok)
 
-    def test_traceability_is_advisory_and_skipped_for_blocked_plans(self):
+    def test_a_requirement_the_plan_never_writes_stops_a_ready_plan_and_is_a_warning_on_a_draft(self):
         self.r.g2_files()
         self.r.write("specs/001-cache-count/plan.md", plan().replace("FR-002, AC-002", "AC-002"))
         self.r.write("specs/001-cache-count/test-plan.md", test_plan().replace("FR-002", "AC-002"))
-        rep, _ = self.run_g2(True)
-        self.assertTrue(rep.ok, rep.errors)  # never blocks
+        for strict in (False, True):
+            self.assertIn("TRACEABILITY", codes(self.run_g2(strict)[0]))
+        self.r.write("specs/001-cache-count/plan.md", plan(outcome="DRAFT — NEEDS REVIEW").replace("FR-002, AC-002", "AC-002"))
+        rep, _ = self.run_g2(False)
+        self.assertTrue(rep.ok, rep.errors)
         self.assertIn("TRACEABILITY", warn_codes(rep))
+        self.r.write("specs/001-cache-count/plan.md", plan().replace("FR-002, AC-002", "`FR-002`, AC-002"))  # written as code still counts
+        self.assertTrue(self.run_g2(True)[0].ok)
 
     def test_realistic_blocked_plan_with_incomplete_planning_is_a_valid_outcome(self):
         data = os.path.join(DATA, "blocked-plan")

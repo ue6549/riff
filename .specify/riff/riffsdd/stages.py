@@ -358,8 +358,8 @@ def document_problems(root, feature, stage):
 
 
 def how_to_close(prefix):
-    return ("Close the answered entry (`Status: RESOLVED (<date>: what the spec now says)`). If the answer does not settle the question, close it as "
-            "`RESOLVED (superseded by %s-nn)` and raise a NEW entry with the next number; never reuse an id." % prefix)
+    return ("Close the answered entry (`Status: RESOLVED (<date>, <who>: what the spec now says)`). If the answer does not settle the question, close it "
+            "as `RESOLVED (<date>, <who>: superseded by %s-nn)` and raise a NEW entry with the next number; never reuse an id." % prefix)
 
 
 def check_answered_entries_closed(root, feature, stage, run_id):

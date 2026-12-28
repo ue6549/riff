@@ -3,7 +3,7 @@ schema_version: "1.0"
 preset:
   id: "riff-delivery"
   name: "Riff Task Breakdown and Independent Analysis"
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Wraps speckit.tasks and speckit.analyze: execution-ready tasks with requirement, design and test mapping, structured upstream feedback, and an independent analysis written to analysis.md. Prerequisites and approval are enforced by the riff-g3 workflow, not by these skills."
   author: "Riff maintainers"
   repository: "https://example.invalid/riff-local-preset"

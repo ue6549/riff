@@ -3,8 +3,8 @@ schema_version: "1.0"
 preset:
   id: "riff-design"
   name: "Riff Design and Verification Planning"
-  version: "0.4.0"
-  description: "Wraps speckit.plan with source-grounded investigation, design rules, requirements feedback, the G2 Record, research.md and the test-plan.md verification plan. Prerequisites and approval are enforced by the riff-g2 workflow, not by this skill."
+  version: "0.5.0"
+  description: "Riff speckit.plan (replaces the upstream text): source-grounded investigation, design rules, requirements feedback, the G2 Record, research.md and the test-plan.md verification plan. Prerequisites and approval are enforced by the riff-g2 workflow, not by this skill."
   author: "Riff maintainers"
   repository: "https://example.invalid/riff-local-preset"
   license: "UNLICENSED"
@@ -17,8 +17,8 @@ provides:
     - type: "command"
       name: "speckit.plan"
       file: "commands/speckit.plan.md"
-      description: "Wrap plan: source-grounded design, requirements feedback, G2 Record, research.md, test-plan.md, no quickstart.md"
-      strategy: "wrap"
+      description: "Riff plan, built from the upstream 1.5.1 text: challenge assumptions, follow the real code path, try to break the plan; G2 Record, test-plan.md, no quickstart.md"
+      strategy: "replace"
 
 tags:
   - "riff"

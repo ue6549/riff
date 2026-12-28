@@ -104,7 +104,7 @@ behavioral/API/default/architecture/threading decision.
 ## Upstream Feedback
 
 <!-- Raised by /speckit-tasks only. Write `None found` when there is none. Otherwise one entry per problem that Tasks cannot settle without changing approved requirements,
-     the plan or the test plan. Tasks never edits those files. Later, when the receiving stage has fixed it, Tasks re-enters, closes the entry (RESOLVED) and revises the tasks. -->
+     the plan or the test plan. Tasks never edits those files. Later, when the receiving stage has fixed it, Tasks re-enters, closes the entry as `RESOLVED (<date>, tasks session: what changed)` and revises the tasks. -->
 
 None found
 

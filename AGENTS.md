@@ -37,8 +37,9 @@ Do **not** read every architecture and engineering document before a change. Pro
 2. Identify the task and the subsystem(s) it touches (TS/React, C++, Objective-C++/UIKit, or a boundary between them).
 3. Load the relevant KB entries (INDEX subsystem table) and the standards the loading matrix selects (below). If investigation
    reveals another subsystem, load its standard too.
-4. Read the cited source spans and [`constraints.md`](docs/engineering/constraints.md). If the file changed after `926d3d0`,
-   re-read the span (`git diff --stat 926d3d0 -- <files>`). If the target has no KB coverage, read the source.
+4. Read the cited lines in today's code, whether or not the file changed after `926d3d0`, and
+   [`constraints.md`](docs/engineering/constraints.md). A KB entry says where to look; it is not proof of what the code does.
+   If the target has no KB coverage, read the source.
 5. Find the backlog task ID. Protected tasks (B1.15, B1.16, B3.6, B3.7, B4.22) keep their ID and intent. Plan first for any
    non-trivial change and get explicit maintainer sign-off before writing code.
 6. Execute within scope. List the applicable `CS-*` rule IDs before editing.

@@ -35,7 +35,7 @@ Textual traceability is the weakest check; do it, then go further. Read the arti
 
 ### Findings
 
-Record each finding as `### AF-nn: title` under *Findings* in `analysis.md` with `Status` (`OPEN`, or `RESOLVED (<date>: what changed)`), `Severity`, `Responsible stage`, affected artifacts and IDs, the finding, evidence, and the question or decision the responsible stage must settle.
+Record each finding as `### AF-nn: title` under *Findings* in `analysis.md` with `Status` (`OPEN`, or `RESOLVED (<date>, analyze session: what changed)`), `Severity`, `Responsible stage`, affected artifacts and IDs, the finding, evidence, and the question or decision the responsible stage must settle.
 
 - **Severity.** `MATERIAL`: an executor could build the wrong thing, would need to rediscover the architecture or make a consequential decision, or a requirement or planned test is uncovered or would not detect the failure it exists for. `ADVISORY`: does not affect implementation readiness (wording, a minor inconsistency, an optional improvement). Do not downgrade a real risk to ADVISORY to reach a clean result.
 - **Responsible stage.** `requirements`: missing, ambiguous or contradictory intended behavior, or an assumption that needs the provider. `design`: a wrong, missing or unrelated mechanism, or an unverified technical assumption. `verification`: the test plan cannot detect the failure it should. `tasks`: coverage, order, scope or executability of the task list. When a finding has more than one cause, assign the earliest stage.
@@ -44,7 +44,7 @@ Record each finding as `### AF-nn: title` under *Findings* in `analysis.md` with
 
 ### Existing analysis (re-entry)
 
-If `analysis.md` exists, read it first. Re-assess everything against the current artifacts: an earlier conclusion may no longer hold, and an unchanged part of an old analysis is not trusted. Keep earlier findings: set `RESOLVED (<date>: what changed and your evidence)` on those that are now fixed, keep the rest OPEN, add new findings with the next AF number, and refresh the examined-revision line. Never delete a finding. A finding whose question was answered in the spec is `RESOLVED` or, if the answer does not settle it, closed as `RESOLVED (<date>: superseded by AF-nn)` with a **new** finding of the next number; never leave a finding OPEN once the spec records an answer for its id (a script rejects that) and never reuse an id for a different question.
+If `analysis.md` exists, read it first. Re-assess everything against the current artifacts: an earlier conclusion may no longer hold, and an unchanged part of an old analysis is not trusted. Keep earlier findings: set `RESOLVED (<date>, analyze session: what changed and your evidence)` on those that are now fixed, keep the rest OPEN, add new findings with the next AF number, and refresh the examined-revision line. Never delete a finding. A finding whose question was answered in the spec is `RESOLVED` or, if the answer does not settle it, closed as `RESOLVED (<date>, analyze session: superseded by AF-nn)` with a **new** finding of the next number; never leave a finding OPEN once the spec records an answer for its id (a script rejects that) and never reuse an id for a different question.
 
 
 ## User Input

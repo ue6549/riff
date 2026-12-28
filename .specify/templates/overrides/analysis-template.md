@@ -5,7 +5,7 @@
 <!--
   RIFF TEMPLATE (project-local). Written by /speckit-analyze only, in a fresh independent context. Analyze never edits spec.md, plan.md, test-plan.md, tasks.md,
   research.md or checklists/. It records what a reviewer would find, with evidence, and which stage must fix it. Revise this file in place on re-entry: keep earlier
-  findings (mark them RESOLVED with what changed), add new ones with the next AF number. A script records which artifact revisions this analysis examined;
+  findings (mark them `RESOLVED (<date>, analyze session: what changed)`), add new ones with the next AF number. A script records which artifact revisions this analysis examined;
   any later change to them makes the analysis stale and it must be redone.
   Labels as in docs/adlc/requirements-readiness.md section 3 (SRC only for executable code with `file:lines @ sha`). Facts, assumptions and recommendations stay separate.
 -->

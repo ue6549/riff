@@ -64,7 +64,7 @@ none found
 
 | ID | Question | Why it matters | Options and consequences | Status | Answer, answerer, date |
 |---|---|---|---|---|---|
-| OD-001 | Which default? | acceptance | a or b | %s | answered by provider |
+| OD-001 | Which default? | acceptance | a or b | %s | 2026-12-22, maintainer: a |
 
 ## Success Criteria *(mandatory)*
 

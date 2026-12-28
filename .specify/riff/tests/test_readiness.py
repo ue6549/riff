@@ -83,16 +83,37 @@ class Settled(Base):
     def test_an_answered_or_withdrawn_decision_says_what_who_and_when(self):
         for status in ("ANSWERED", "WITHDRAWN", "SUPERSEDED"):
             for cell in ("", "None", "none yet", "TBD"):
-                self.write(("| %s | answered by provider |" % status, "| %s | %s |" % (status, cell)), od_status=status)
+                self.write(("| %s | 2026-12-22, maintainer: a |" % status, "| %s | %s |" % (status, cell)), od_status=status)
                 self.assert_stops("ANSWER_MISSING", "line ", "OD-001", "Do not invent an answer", "set it back to OPEN")
+
+    def test_an_answered_decision_says_the_date_the_person_and_the_answer(self):
+        answered = "| ANSWERED | 2026-12-22, maintainer: a |"
+        for cell, lacking in (("answered by provider", "the date, who (a person)"), ("yes", "the date, who (a person)"),
+                              ("2026-12-28, the agent: A", "who (a person)"), ("2026-12-28, Dana: done", "what was decided or changed"),
+                              ("Only during development. Dana, 2026-12-28", "what was decided or changed")):
+            self.write((answered, "| ANSWERED | %s |" % cell))
+            self.assert_stops("SETTLED_INCOMPLETE", "line ", "OD-001 is ANSWERED", lacking, "2026-01-31, <name>: <their answer>", "Never make up")
+        self.write((answered, '| ANSWERED | 2026-12-28, Dana: "A", only for keys from 2025-01-01: the rest stay (as today) |'))
+        self.assertTrue(self.check(True).ok, self.check(True).errors)
+        self.write((answered, "| ANSWERED | yes |"), ready=False)
+        self.assertNotIn("SETTLED_INCOMPLETE", [c for c, _m, _a in self.check().errors])
+        self.write((answered.replace("ANSWERED", "WITHDRAWN"), "| WITHDRAWN | the requirement was removed |"), od_status="WITHDRAWN")
+        self.assertTrue(self.check(True).ok, self.check(True).errors)
 
     def test_a_conflict_that_is_not_open_says_what_was_chosen(self):
         for status in ("DECIDED", "G1-CONFIRMED", "WITHDRAWN"):
             for cell in ("", "None", "[choice]"):
                 self.write(("none found", CONFLICT % (cell, status)))
                 self.assert_stops("CHOICE_MISSING", "line ", "CON-001", "Do not invent a choice", "set it back to OPEN")
-            self.write(("none found", CONFLICT % ("keep the rule: callers rely on it", status)))
+            self.write(("none found", CONFLICT % ("keep the rule: callers rely on it (Dana, 2026-12-28)", status)))
             self.assertTrue(self.check(True).ok, self.check(True).errors)
+
+    def test_a_decided_conflict_says_the_date_and_the_person(self):
+        for status in ("DECIDED", "G1-CONFIRMED"):
+            self.write(("none found", CONFLICT % ("keep the rule: callers rely on it", status)))
+            self.assert_stops("SETTLED_INCOMPLETE", "line ", "CON-001", "the date", "who (a person)", "Never make up")
+        self.write(("none found", CONFLICT % ("changed: the requirement no longer adds a default", "WITHDRAWN")))
+        self.assertTrue(self.check(True).ok, self.check(True).errors)
 
     def test_an_open_conflict_needs_no_choice(self):
         self.write(("none found", CONFLICT % ("", "OPEN")), ready=False)

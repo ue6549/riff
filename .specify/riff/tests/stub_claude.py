@@ -93,7 +93,7 @@ def default_outputs(via_hook=True):
         analysis_(via_hook)
 
 
-def resolve_open(rel, status="RESOLVED (2026-12-23: fixed upstream)"):
+def resolve_open(rel, status="RESOLVED (2026-12-23, stub session: fixed upstream)"):
     """Close every OPEN entry of an existing file, as the stage that raised it does on re-entry."""
     try:
         text = read(rel)
@@ -151,7 +151,7 @@ elif mode == "plan-blocked-partial":
     write(F + "plan.md", open(os.path.join(data, "plan.md")).read())
     write(F + "test-plan.md", open(os.path.join(data, "test-plan.md")).read())
 elif mode == "plan-resolved":
-    g2(rf=[("RF-01", "RESOLVED (2026-12-22: spec now says an empty section returns 0)")])
+    g2(rf=[("RF-01", "RESOLVED (2026-12-22, planning session: spec now says an empty section returns 0)")])
 elif mode == "clarify-mention-rf":
     text = read(F + "spec.md").replace("## Assumptions\n", "## Assumptions\n\n- A-009 (`ASSUMED`): RF-01 from plan.md was discussed but not decided. If false: unknown.\n")
     write(F + "spec.md", text)
@@ -181,7 +181,7 @@ elif mode == "tasks-empty":
 elif mode == "tasks-resolve":
     old = resolve_open(F + "tasks.md")
     ids = re.findall(r"(TF-\d+)", old or "")
-    tasks_(tf=[(i, "RESOLVED (2026-12-23: fixed upstream)", "requirements") for i in sorted(set(ids))] or None)
+    tasks_(tf=[(i, "RESOLVED (2026-12-23, tasks session: fixed upstream)", "requirements") for i in sorted(set(ids))] or None)
 elif mode == "tasks-edit-upstream":
     tool("Write", {"file_path": os.path.join(root, F + "plan.md")})
     tool("Write", {"file_path": os.path.join(root, F + "spec.md")})
@@ -205,7 +205,7 @@ elif mode == "analyze-draft":
 elif mode == "analyze-resolve":
     old = resolve_open(F + "analysis.md")
     ids = re.findall(r"(AF-\d+)", old or "")
-    analysis_(af=[(i, "RESOLVED (2026-12-23: fixed)", "MATERIAL", "design") for i in sorted(set(ids))] or None)
+    analysis_(af=[(i, "RESOLVED (2026-12-23, analyze session: fixed upstream)", "MATERIAL", "design") for i in sorted(set(ids))] or None)
 elif mode == "analyze-edit-upstream":
     tool("Write", {"file_path": os.path.join(root, F + "tasks.md")})
     tool("Write", {"file_path": os.path.join(root, F + "plan.md")})

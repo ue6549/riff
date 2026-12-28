@@ -2,13 +2,8 @@
 
 **Spec**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md) | **Source revision examined**: [sha] | **Date**: [DATE]
 
-<!--
-  RIFF TEMPLATE (project-local; no core equivalent). Persona: technical investigator recording source-grounded evidence, findings and alternatives.
-  Written by /speckit-plan only when the investigation is more than a few lines. plan.md cites rows here by ID and does not repeat them.
-  Writing: docs/adlc/ADLC.md#writing-standard-for-sdd-artifacts. Labels: docs/adlc/requirements-readiness.md section 3
-  (SRC only for executable code, with `file:lines @ sha`; DOC, TEST, PROVIDER, APPROVED, EXT-DOC, REC, ASSUMED, OPEN).
-  Facts, assumptions and recommendations stay visibly separate. State what you did not read. Replace every [bracketed placeholder].
--->
+<!-- Written when the evidence is more than a few lines. plan.md cites rows here by ID and does not repeat them. Every section stays; write
+     `None` when there is nothing. Label claims as in docs/adlc/requirements-readiness.md section 3. Replace every [bracketed placeholder]. -->
 
 ## Questions investigated
 
@@ -16,7 +11,7 @@
 
 ## Evidence
 
-| ID | Claim | Label | Source (`file:lines @ sha`, KB/CF ID or doc) | Re-read after 926d3d0? |
+| ID | Claim | Label | Source (`file:lines @ sha`, KB/CF ID or doc) | Code opened in this run? |
 |---|---|---|---|---|
 | E-01 | | | | |
 
@@ -26,7 +21,7 @@
 
 ## Execution paths traced
 
-[For each path the design depends on: entry point, callers, control and data flow, state changes, consumers, with evidence IDs. Instance or resource creation, selection, registration, population and destruction; threading, cancellation, reentrancy; build conditions and flags; existing tests and verification infrastructure. A declaration, class, comment or registry entry is not evidence of use: show the callers, or label the claim DOC/ASSUMED.]
+[For each path the design depends on: what was traced, with evidence IDs.]
 
 ## Legacy, unused or duplicated paths (only those that matter to this design)
 

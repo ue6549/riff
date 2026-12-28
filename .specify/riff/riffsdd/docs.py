@@ -239,6 +239,82 @@ def entries(numbered):
     return out
 
 
+_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_SEPARATOR_RE = re.compile(r":|;| [-—–] ")
+_NOT_A_NAME_RE = re.compile(r"(?i)^(who|name|tbd|none|n/a|unknown|someone|somebody|nobody|pending)$")
+_MACHINE_RE = re.compile(r"(?i)\b(agent|assistant|claude|ai|llm|bot|session|stage|workflow|script)\b")
+_SAYS_NOTHING_RE = re.compile(r"(?i)^(ok|okay|done|fixed|resolved|decided|closed|settled|approved|agreed|tbd|none|n/a|what|see above)\.?$|^(<[^<>]*>|\[[^\]]*\])$")
+_PROOF_RE = re.compile(r"\b(E|ADR)-?\d+\b"
+                       r"|[\w./-]+\.(ts|tsx|js|jsx|cpp|cc|cxx|c|h|hpp|mm|m|json|yaml|yml|swift|kt|java|py|rb|sh|podspec|txt|xml|gradle|lock)\b")
+
+
+def _enclosing_parentheses(text, at):
+    """(open, close) of the innermost parentheses around position `at`, or None."""
+    depth = 0
+    for start in range(at - 1, -1, -1):
+        if text[start] == ")":
+            depth += 1
+        elif text[start] == "(":
+            if depth:
+                depth -= 1
+                continue
+            for end in range(at, len(text)):
+                if text[end] == "(":
+                    depth += 1
+                elif text[end] == ")":
+                    if not depth:
+                        return start, end
+                    depth -= 1
+            return None
+    return None
+
+
+def _split_who(part):
+    """(who, what) at the first separator of `part`; (None, None) without one."""
+    found = _SEPARATOR_RE.search(part)
+    return (part[:found.start()], part[found.end():]) if found else (None, None)
+
+
+def settled_lacks(text, person=False, what_elsewhere=False):
+    """What a settled entry does not say, of the date, who and what. `text` is what follows the status word. `person`: who must be a person, not
+    a tool or a stage. `what_elsewhere`: what was decided is in another column. Read, among others: `(2026-01-31, Dana: what)`,
+    `(Dana, 2026-01-31): what`, `(2026-01-31) Dana: what`, `by Dana on 2026-01-31: what`, `what (Dana, 2026-01-31)`."""
+    text = plain(text)
+    date = _DATE_RE.search(text)
+    who, what = "", text
+    if date:
+        around = _enclosing_parentheses(text, date.start())
+        if around:
+            inside, outside = text[around[0] + 1:around[1]], (text[:around[0]] + " " + text[around[1] + 1:]).strip(" :;,.-—–")
+            head, tail = _split_who(inside)
+            if head is not None:
+                who, what = (head, tail + " " + outside) if _DATE_RE.search(head) or not _DATE_RE.search(tail) else (head, _DATE_RE.sub("", tail))
+            else:
+                who, what = inside, outside
+                if not _DATE_RE.sub("", inside).strip(" ,.-—–") and _split_who(outside)[0] is not None:
+                    who, what = _split_who(outside)
+        else:
+            head, tail = _split_who(text)
+            if head is None:
+                who, what = text[:date.end()], text[date.end():]
+            elif _DATE_RE.search(head):
+                who, what = head, tail
+    who = re.sub(r"(?i)\b(by|on|at|dated|date)\b", " ", _DATE_RE.sub(" ", who)).strip(" ,.;:-—–()")
+    what = what.strip(" ,.;:-—–")
+    lacking = [] if date else ["the date"]
+    if not re.search(r"[^\W\d_]", who) or len(who.split()) > 6 or _NOT_A_NAME_RE.match(who) or "<" in who or (person and _MACHINE_RE.search(who)):
+        lacking.append("who (a person)" if person else "who")
+    if not what_elsewhere and (not re.search(r"\w", what) or _SAYS_NOTHING_RE.match(what)):
+        lacking.append("what was decided or changed")
+    return lacking
+
+
+def proof_written(cell):
+    """Whether an evidence cell names something that can prove a claim: a research row, an ADR, or a source or test file.
+    A knowledge base entry or a Markdown document does not: it says what someone understood, not what the code does."""
+    return bool(_PROOF_RE.search(plain(cell)))
+
+
 def checkbox_items(text):
     """(checked, id) for every checklist line, however indented or bulleted."""
     return [(m.group(1).lower() == "x", m.group(2)) for m in re.finditer(r"^\s*[-*]\s+\[( |x|X)\]\s+(CHK\d+)", clean(text), re.M)]

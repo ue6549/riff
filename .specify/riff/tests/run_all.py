@@ -17,7 +17,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-QUICK_MODULES = ("test_validate", "test_explain", "test_unreadable", "test_assumptions", "test_readiness", "test_policy_hook", "test_approval", "test_g3", "test_routing_native", "test_runtime_setup")
+QUICK_MODULES = ("test_validate", "test_planning", "test_explain", "test_unreadable", "test_assumptions", "test_readiness", "test_policy_hook", "test_approval", "test_g3", "test_routing_native", "test_runtime_setup")
 
 
 HEAVY = ("test_fix_now", "test_pipeline", "test_review", "test_workflows")

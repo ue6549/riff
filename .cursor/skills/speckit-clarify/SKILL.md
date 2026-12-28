@@ -7,7 +7,7 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: github-spec-kit
   source: preset:riff-requirements
-  version: 0.8.0
+  version: 0.8.1
 ---
 
 # Speckit Clarify Skill
@@ -112,7 +112,7 @@ Execution steps:
    - **Check conflicts and extra work again**: the answer may change the outcome of every `Obligation:` note and `CON` row. An obligation the changed requirement can no longer satisfy becomes a conflict. A conflict the requirement no longer causes becomes `WITHDRAWN`: keep the row, write in its choice column what changed and which answer changed it, and make sure no current text still says the requirement breaks the rule. Later text may cite only active conflicts.
 
    Then record it, once:
-   - In its Open Decision row: status `ANSWERED`, and in the last column the developer's answer **in their own words**, who and the date (say there when they accepted your suggestion). Only the developer's answer closes it, never your suggestion. A partial answer updates the row and leaves it `OPEN` with what remains. Do not write the question and answer anywhere else.
+   - In its Open Decision row: status `ANSWERED`, and in the last column `<YYYY-MM-DD>, <name>: <answer>`: the date, the developer's name (what `git config user.name` prints) and their answer **in their own words** (say there when they accepted your suggestion, and what it was). A script stops an answer without all three. Only the developer's answer closes it, never your suggestion. A partial answer updates the row and leaves it `OPEN` with what remains. Do not write the question and answer anywhere else.
    - Apply it to the right sections: behavior → Functional Requirements and their acceptance criteria; who does what → user stories; data → Key Entities; a quality → an NFR or success criterion with a target the developer gave (never invent one); a negative case → an acceptance check, or Edge Cases when it has none; also Scope and the readiness rows.
    - **Anything new and unknown that the answer raises becomes a new Open Decision**, or an assumption if rubric section 4 says to assume it.
    - An answer is `PROVIDER`, which is not `APPROVED`: it records a choice and does not override an approved contract by itself. An FR traces to a `PROVIDER` answer or an `APPROVED` source, never to your suggestion.

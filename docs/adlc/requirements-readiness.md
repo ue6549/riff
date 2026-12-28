@@ -30,7 +30,7 @@ The spec's readiness table has one row for each of the 11 areas of the question 
 The general list of 11 areas is one data file, [`.specify/riff/questions.json`](../../.specify/riff/questions.json). Specify and Clarify get it when their session starts, so it is not copied here. It only says where to look; specific questions come from the modules the feature touches. Follow these steps for every feature, and again in every Clarify session:
 
 1. Name the modules the request affects.
-2. Collect what each one promises and expects: approved rules, constraints, public interfaces, and known traps from the knowledge base. Check anything uncertain in the code.
+2. Collect what each one promises and expects: approved rules, constraints, public interfaces, and known traps from the knowledge base. Check in the code what the feature depends on (section 3).
 3. For each of these, ask: does this feature depend on it, keep it or change it? Is anything left undecided? Do the same for repo-wide rules, at the stage where they matter:
    - Specify and Clarify: the constitution, the constraints that affect behaviour, public API, defaults or compatibility, and the short table in `docs/engineering/conventions.md` section 4.
    - Plan: all of those again, plus the conventions and standards for the languages it touches.
@@ -46,7 +46,7 @@ Write findings into files, not only into the conversation: a settled answer goes
 
 ## 3. Knowledge-source protocol
 
-Before stating a fact or suggesting an answer, look in this order and stop when it is answered. **Do not load the whole knowledge base (KB).**
+Before stating a fact or suggesting an answer, look in this order and stop when it is answered. **A question about what the code does today is not answered by the KB:** it only says where to look, so go on to the source (item 5), or label the claim `DOC`. **Do not load the whole knowledge base (KB).**
 
 1. The requirements provider's own description.
 2. Approved contracts and decisions: `docs/adr/`, `docs/engineering/policy-decisions.md`, approved items in `docs/BACKLOG.md` (read only).
@@ -56,7 +56,11 @@ Before stating a fact or suggesting an answer, look in this order and stop when 
 6. Official external documentation (React Native, Fabric, Apple UIKit) when a platform contract matters. Name the document and version.
 7. General engineering knowledge, only to raise risks and options to ask about. It is never a project fact.
 
-**A KB entry can be older than the code it describes.** The KB was written against revision `926d3d0`. Before you trust an entry, check whether its files changed since: `git diff --stat 926d3d0 -- <files>`. If they did, read the code again.
+**Knowledge is a lead; the code decides.** A KB entry says what someone understood or intended. It is never proof of what the code does now, whatever its grade and even if the file has not changed since.
+- **What the code does today:** when a requirement or a design depends on it, open the lines and cite them. An entry that nothing depends on needs no check.
+- **What Riff should do** comes from the maintainer's approved decisions. The code can only show whether a decision is followed. If they differ, report the difference; do not decide quietly that the code is right.
+- **Specify** may leave an unchecked claim as `DOC`. It must be checked before Plan relies on it.
+- **If it cannot be checked**, mark it `Unverified` and plan how to test it. If it is important, the plan stays a draft.
 
 Label every claim of substance in a spec or a question with exactly one of:
 
@@ -82,10 +86,10 @@ Label every claim of substance in a spec or a question with exactly one of:
 
 Use the status the source itself states. Do not raise a proposed rule to approved, and do not lower an approved decision because the document that records it is still proposed (say which part is approved). Never write that something breaks an "approved contract" unless the status is Approved.
 
-**How far to read code depends on the stage.** The KB tells you where to look; it is not proof of what the code does now.
+**How far to read code depends on the stage.**
 - **Specify** starts from the KB. Read code narrowly, only where the request cannot be understood without it: does the API, prop or mechanism exist, what is its declared default, which existing mechanism does the request mean or build on. Do not investigate design.
-- **Clarify** is a requirements analyst: it finds what is unclear, missing, contradictory or wrongly assumed in the requirements, and settles it with the developer. It does not only process the Open Decisions that Specify left: it runs the steps of section 2 itself. It is not a code review or a design check, and it asks only what would change what is asked for, not only how it is built (planning notes, section 1). It reads only enough source and tests to ask the right question or to check a claim the spec depends on, then stops: tracing the whole path and choosing a design is Plan's job. Typical reasons to read: the question depends on the current behavior, default, identity or selection of an interface or resource; a KB claim is unchecked, contradicted or outdated; two sources disagree; a recommendation depends on behavior no evidence establishes; the spec assumes what an existing mechanism does. Record what you read, what you did not read and what the evidence shows.
-- **Plan** does the detailed investigation (algorithms, scheduling, performance, alternatives, migration). If planning shows that an approved requirement's intent, scope or acceptance must change, update the spec and bring that requirement back to G1. Implementation-only changes do not reopen G1.
+- **Clarify** is a requirements analyst: it finds what is unclear, missing, contradictory or wrongly assumed in the requirements, and settles it with the developer. It does not only process the Open Decisions that Specify left: it runs the steps of section 2 itself. It is not a code review or a design check, and it asks only what would change what is asked for, not only how it is built (planning notes, section 1). It reads only enough source and tests to ask the right question or to check a claim the spec depends on, then stops: tracing the whole path and choosing a design is Plan's job. Typical reasons to read: the question depends on the current behavior, default, identity or selection of an interface or resource; the spec depends on a claim that rests only on the KB; a claim is contradicted or outdated; two sources disagree; a recommendation depends on behavior no evidence establishes; the spec assumes what an existing mechanism does. Record what you read, what you did not read and what the evidence shows.
+- **Plan** does the detailed investigation (algorithms, scheduling, performance, alternatives, migration). If planning shows that an approved requirement's intent, scope or acceptance must change, it records requirements feedback, and the requirement goes back to G1; Plan never edits the spec. Implementation-only changes do not reopen G1.
 
 Rules for evidence:
 - **Keep four things visibly apart:** what the provider wants (`PROVIDER`), approved contracts (`APPROVED`), facts from sources (`SRC`, `TEST`, `DOC`), and your recommendations and assumptions (`REC`, `ASSUMED`).
@@ -101,7 +105,7 @@ Rules for evidence:
 How to ask questions is part of the Clarify skill (`speckit.clarify`).
 
 **Ask or assume.** For every point the request leaves unclear:
-- **Ask** (an Open Decision) when the answer really changes the feature: public API, scope, release behavior, compatibility, personal data, a clash with a rule, or two reasonable answers that lead to different products.
+- **Ask** (an Open Decision) when the answer really changes the feature: public API, scope, release behavior, compatibility, personal data, safety (a crash or lost data), a clash with a rule, or two reasonable answers that lead to different products.
 - **Assume** when the answer follows from what the provider already said, keeps today's behavior, or is a small detail that is easy to change later.
 - **Never assume how the existing code works.** Check it in the code, or ask.
 - **What happens when an input is missing is never a small detail:** ask, unless the provider or an approved source already says.
