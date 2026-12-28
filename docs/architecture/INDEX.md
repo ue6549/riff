@@ -39,7 +39,7 @@ The KB can be **read and used** from this repository alone. Not every entry is *
 
 `7d2acbe`, named above and in the KB headers, rows and logs, is not in this repository. Use `926d3d0`: on 2026-12-25 its `packages/` differed from `HEAD` in three Markdown files only, and a sample of KB line references matched it.
 
-An entry is only as fresh as its source revision. Before relying on an entry for code that changed after `926d3d0` (`git diff --stat 926d3d0 -- <cited files>`), re-read its cited span. When you revalidate or correct an entry, record the new revision in its row (for example `R3 @<sha>`) and add a line to that document's change log; do not edit history sections.
+An entry is only as fresh as its source revision. An entry is a lead, not proof. Before a requirement or design relies on what it says the code does, open the cited lines. When you revalidate or correct an entry, record the new revision in its row (for example `R3 @<sha>`) and add a line to that document's change log; do not edit history sections.
 
 ## Labels
 
