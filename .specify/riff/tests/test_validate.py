@@ -169,7 +169,8 @@ class G1(unittest.TestCase):
         self.assertTrue(info["readiness"].startswith("NOT READY"))
         self.assertIn("OD-003 is OPEN", info["blockers"])
         self.assertEqual(info["checklist"], "15/25")
-        self.assertEqual(codes(self.run_g1(strict=True)[0]), ["AREA_MISSING", "NOT_READY", "UNRESOLVED"])  # never approvable as is; old area table
+        # never approvable as is: an old area table, and assumption lines that do not say whether they are assumed or suggested
+        self.assertEqual(codes(self.run_g1(strict=True)[0]), ["AREA_MISSING", "ASSUMPTION_UNREADABLE", "NOT_READY", "UNRESOLVED"])
         route = stages.route_g1(self.r.root, self.f)
         self.assertFalse(route["run_specify"])
         self.assertTrue(route["run_clarify"])

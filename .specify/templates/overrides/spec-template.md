@@ -1,13 +1,15 @@
 # Feature Specification: [FEATURE NAME]
 
 <!-- Every section and field in this form always stays. If there is nothing to write, write `None`. Never delete one and never leave it blank.
-     Label each claim with the rubric's labels (SRC, DOC, TEST, PROVIDER and so on: docs/adlc/requirements-readiness.md section 3). -->
+     Say everything once. Part 1 is what the developer approves and what Plan must follow. Part 2 is the record behind it: it adds detail and
+     never restates Part 1. If the two disagree, Part 1 wins, and the disagreement is a mistake to fix.
+     Label each claim about existing code or rules with the rubric's labels (docs/adlc/requirements-readiness.md section 3). -->
 
 **Feature Branch**: `[###-feature-name]`
 
 **Created**: [DATE]
 
-**Status**: Draft (gate state lives only in the G1 Record below)
+**Status**: Draft (gate state lives only in the G1 Record)
 
 **Input**: User description: "$ARGUMENTS"
 
@@ -17,78 +19,131 @@
 
 **Requirements checklist**: [checklists/requirements.md] (short yes/no checks; G1 evidence, not approval)
 
-## Problem and Intent
+## Part 1: read and approve this
 
-**Provider's request (verbatim or close paraphrase)**: [the objective in the provider's own terms]
+<!-- Aim for one or two pages for a small feature. -->
 
-**Observed problem** *(what is reported as happening; cite how it was observed, or "not reproduced")*: [...]
+### Summary
 
-**Requested behavior** *(what the provider wants; no solution design)*: [...]
+**Observed problem** *(what happens today, in plain words; cite how it was observed, or "not reproduced")*: [...]
 
-**Plain-language summary**: [2-3 sentences an engineer new to this subsystem could follow; define technical terms]
+**Requested behavior** *(what changes and why; no solution design; explain technical words)*: [...]
 
-## Clarifications
+### What you must confirm
 
-<!-- Written by the Clarify stage: one `### Session YYYY-MM-DD` per day, one bullet per accepted answer:
-     `- Q: ... -> A: ... (OD-nnn; answered by <provider>; basis: <label + ref>)`. For each planning question (RF-nn) also add the line
-     `- RF-nn answered: <answer, or where the spec answers it>` (the same for a `TF-nn` from tasks.md or an `AF-nn` from analysis.md).
-     Write `None` until a session runs. -->
+<!-- Everything the developer accepts by approving. The G1 screen lists it. If something needs their attention before approval, it is written
+     here, not only said in the chat. -->
 
-## Current Behavior (Evidence, Not Intent)
+#### Assumptions
 
-<!-- What the code does today. It is evidence, not what is wanted. One row per fact. Give the short commit ID you read, and say what was not run. -->
+<!-- One line for every assumption, and every suggestion of yours, that the spec relies on (rubric section 4 says what may be assumed).
+     `- A-001 (`ASSUMED` or `REC`): <text>. Why: <reason>. If false: <what goes wrong>. Confirmed by <name>, <YYYY-MM-DD> | UNCONFIRMED: <who must confirm>` -->
 
-| Observation | Label | Source / KB ID | Revision | Verified at runtime? |
-|---|---|---|---|---|
+- [assumption]
 
-## Scope
+#### Accepted Risks and Deferrals
+
+<!-- Postponed decisions. One row each. The ID column holds that Open Decision's ID. Only the provider or developer accepts, never the agent.
+     Never make up a name or a date: without them the decision stays OPEN. Date as YYYY-MM-DD. -->
+
+| ID | Item | Reason | Risk | Owner | Accepted by | Date |
+|---|---|---|---|---|---|---|
+
+#### Contract Conflicts
+
+<!-- Conflicts and rule exceptions. Only a real contradiction with an existing rule (rubric section 6). Status: OPEN | DECIDED (G1 confirmation
+     pending) | G1-CONFIRMED (only a person) | WITHDRAWN. Unless OPEN, the choice column says when (YYYY-MM-DD), who, and what was chosen and why,
+     or what changed. With no conflict, write `None` and one line on what was checked. -->
+
+| ID | New requirement | Existing rule (ID, authority) | Conflict (one line, plain language) | Options | Developer's choice and rationale (PROVIDER) | Status | KB / ADR update needed |
+|---|---|---|---|---|---|---|---|
+
+#### Points to look at
+
+<!-- Anything else the developer should know before approving, such as advice that is weak in one case. One bullet each, or `None`. -->
+
+- [point]
+
+### Scope
 
 - **In scope**: [...]
 - **Out of scope / exclusions**: [each as the provider's decision: their words and the date]
 - **Platforms**: iOS [versions per constraints.md #6]; Android/Web: [excluded, not assumed]
 
-## User Scenarios & Testing *(mandatory)*
-
-<!-- Prioritized user journeys (P1 most important), each testable on its own. "User" may be a developer using the library or an end user of an
-     app built on Riff; name which. -->
-
 ### User Story 1 - [Brief Title] (Priority: P1)
 
+<!-- Prioritized user journeys (P1 most important), each testable on its own, in a sentence or two. "User" may be a developer using the library
+     or an end user of an app built on Riff; name which. Add more stories in the same shape. -->
+
 **Actor / trigger / outcome**: [...]
+
+### Requirements
+
+#### Functional Requirements
+
+<!-- A requirement with an open question carries the mark on its own line, with the Open Decision's ID: `[NEEDS CLARIFICATION: question, OD-001]`.
+     End each requirement with where it came from: the Open Decision's ID, `request`, or an approved decision's ID. Do not repeat its label,
+     date or name. -->
+
+- **FR-001**: [Actor] MUST [observable behavior]. *(OD-nnn)*
+
+#### Non-Functional Requirements
+
+- **NFR-001**: [measurable speed, memory, threading or diagnostics requirement]
+
+#### Key Entities (key terms)
+
+- **[Entity]**: [meaning, identity rules, ownership. No implementation]
+
+### Success Criteria
+
+- **SC-001**: [What a user or developer can observe. Numbers only from the provider or an approved decision; otherwise `target TBD` with its OD-nnn.]
+
+### G1 Record
+
+- **Readiness result**: [NOT READY | READY FOR G1 REVIEW]. Reasons: [...]
+- **Open blockers**: [OD and CON IDs still OPEN, or exactly `none`]
+- **Awaiting G1 confirmation**: [IDs of decided conflicts and postponed decisions, or None]
+
+<!-- The script checks these against the spec. Approval is a workflow step and a git tag, never a line in this file. -->
+
+## Part 2: the record
+
+### Acceptance Checks
+
+<!-- For each user story: why it has its priority, how to test it on its own, and its checks (stable IDs; each observable and testable). -->
+
+**User Story 1**
 
 **Why this priority**: [...]
 
 **Independent Test**: [...]
 
-**Acceptance Scenarios** (stable IDs; each observable and testable):
-
 1. **AC-001** (covers FR-001): **Given** [state], **When** [action], **Then** [observable outcome]
-
----
-
-[Add stories as needed, each with a priority.]
 
 ### Edge Cases
 
-- [boundary, duplicate, reorder, repeated or reentrant call, partial completion, cancel, late callback: each tied to an FR/AC or an Open Decision]
+<!-- Only cases that no acceptance check covers, each tied to an FR or an Open Decision. -->
 
-## Requirements *(mandatory)*
+- [boundary, duplicate, reorder, repeated or reentrant call, partial completion, cancel, late callback]
 
-### Functional Requirements
+### Open Decisions
 
-<!-- A requirement with an open question carries the mark on its own line, with the Open Decision's ID: `[NEEDS CLARIFICATION: question, OD-001]`. -->
+<!-- One record for each decision, and nowhere else: the question, why it matters, the options in a few words, the developer's answer in their own
+     words, who and when. Status: OPEN | ANSWERED | ACCEPTED-DEFERRAL | WITHDRAWN. OPEN blocks G1. -->
 
-- **FR-001**: [Actor] MUST [observable behavior]. *(Source: the provider's answer or an approved decision ID.)*
+| ID | Question | Why it matters (acceptance / scope / compat / safety / oracle) | Options and consequences | Status | Answer, answerer, date |
+|---|---|---|---|---|---|
 
-### Non-Functional Requirements
+### Current Behavior (Evidence, Not Intent)
 
-- **NFR-001**: [measurable speed, memory, threading or diagnostics requirement]
+<!-- What the code does today. It is evidence, not what is wanted. Only facts that a requirement or decision depends on, one row each, with the
+     short commit ID you read, and say what was not run. -->
 
-### Key Entities
+| Observation | Label | Source / KB ID | Revision | Verified at runtime? |
+|---|---|---|---|---|
 
-- **[Entity]**: [meaning, identity rules, ownership. No implementation]
-
-## Requirements Readiness Assessment *(mandatory, G1 input)*
+### Requirements Readiness Assessment
 
 <!-- One row for each of the 11 areas of the question list. Keep the area IDs. Status: `covered` (name the FR, NFR or AC IDs), `open` (name the
      Open Decision OD-nnn) or `not applicable` (give the reason for this feature). `None` is not allowed in this table. -->
@@ -107,55 +162,15 @@
 | compatibility | | |
 | verification | | |
 
-## Contract Conflicts
+### Planning notes
 
-<!-- Only a real contradiction with an existing rule (rubric section 6). Status: OPEN | DECIDED (G1 confirmation pending) | G1-CONFIRMED (only a
-     person) | WITHDRAWN. Unless OPEN, the choice column says what was chosen and why, or what changed. With no conflict, write `None` and one line
-     on what was checked. -->
-
-| ID | New requirement | Existing rule (ID, authority) | Conflict (one line, plain language) | Options | Developer's choice and rationale (PROVIDER) | Status | KB / ADR update needed |
-|---|---|---|---|---|---|---|---|
-
-## Open Decisions
-
-<!-- One row per question for the provider. Status: OPEN | ANSWERED | ACCEPTED-DEFERRAL | WITHDRAWN. OPEN blocks G1. For ANSWERED or WITHDRAWN,
-     the last column says what, who and when. -->
-
-| ID | Question | Why it matters (acceptance / scope / compat / safety / oracle) | Options and consequences | Status | Answer, answerer, date |
-|---|---|---|---|---|---|
-
-## Planning notes
-
-<!-- Technical questions for G2 that would not change what is agreed or how it is accepted. Use the prefix `Obligation:` for review, migration or
-     test work that a rule adds without contradicting the requirement. -->
+<!-- Only what Plan would not find by itself: technical questions that would not change what is agreed, and, with the prefix `Obligation:`, review,
+     migration or test work that a rule adds. -->
 
 - [note]
 
-## Accepted Risks and Deferrals
+### Clarifications
 
-<!-- One row for each postponed decision. The ID column holds that Open Decision's ID. Only the provider or developer accepts, never the agent.
-     Never make up a name or a date: without them the decision stays OPEN. Date as YYYY-MM-DD. -->
-
-| ID | Item | Reason | Risk | Owner | Accepted by | Date |
-|---|---|---|---|---|---|---|
-
-## Success Criteria *(mandatory)*
-
-### Measurable Outcomes
-
-- **SC-001**: [What a user or developer can observe. Numbers only from the provider or an approved decision; otherwise `target TBD` with its OD-nnn.]
-
-## Assumptions
-
-<!-- One line for every assumption, and every suggestion of yours, that the spec relies on. Plain words: the G1 approval screen shows each one.
-     `- A-001 (`ASSUMED` or `REC`): <text>. If false: <what goes wrong>. Confirmed by <who, when> | UNCONFIRMED: <who must confirm>` -->
-
-- [assumption]
-
-## G1 Record
-
-- **Readiness result**: [NOT READY | READY FOR G1 REVIEW]. Reasons: [...]
-- **Open blockers**: [OD and CON IDs still OPEN, or exactly `none`]
-- **Awaiting G1 confirmation**: [conflicts decided and postponed decisions, or None]
-
-<!-- The script checks these against the spec. Approval is a workflow step and a git tag, never a line in this file. -->
+<!-- Answers to later stages, one line each: `- RF-nn answered: <answer, or where the spec answers it>` (the same for a `TF-nn` from tasks.md or
+     an `AF-nn` from analysis.md). Also one line for each requirement merged or removed. The developer's answers are in Open Decisions, not here.
+     Write `None` until there is something. -->

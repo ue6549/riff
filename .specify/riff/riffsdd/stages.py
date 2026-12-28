@@ -42,6 +42,7 @@ def common_preflight(root, stages):
         raise Fail("required tool missing", "not on PATH: " + ", ".join(missing))
     if not shutil.which("claude"):
         raise Fail("required tool missing", "`claude` is not on PATH", None, "Install Claude Code or fix PATH.")
+    approval.approver_name(root)  # an approval names who approved; without a name the run would fail only after every question was answered
     for rel in SCRIPTS:
         if not os.path.isfile(os.path.join(root, rel)):
             raise Fail("Spec Kit script missing", "%s does not exist" % rel, [rel])

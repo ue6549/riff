@@ -1,4 +1,4 @@
-# Riff Requirements Readiness Rubric — v0.6
+# Riff Requirements Readiness Rubric — v0.7
 
 **Status:** proposed, pending maintainer review (like the rest of `docs/adlc/`). The Specify and Clarify stages read this file. G1 is the developer's approval of the requirements.
 
@@ -23,7 +23,7 @@ The spec's readiness table has one row for each of the 11 areas of the question 
 
   If one applies, ask for a reason, postpone it with the five facts above, or record a conflict. If none applies, the affected areas are `not applicable` (or `covered` for the part in scope), with a reason that points to the exclusion. When the provider narrows their own earlier statement, that settles it. It is not a contradiction.
 - **Planning notes.** A technical question whose answer would not change what is agreed or how it is accepted (algorithm, internal structure, scheduling) is not an Open Decision. List it under *Planning notes* for the Plan stage. Anything that changes behavior, scope, a default, compatibility, a measurable target or how we test is not a planning note.
-- **State each behavior once.** One behavior, one requirement ID. If two requirements have the same trigger and outcome, keep one, make the other point to it or remove it, and record the removal in the Clarifications log. Keep two only when each adds something the other lacks (an FR for the behavior, an NFR for a measurable quality of it), and say what.
+- **State each behavior once.** One behavior, one requirement ID. If two requirements have the same trigger and outcome, keep one, make the other point to it or remove it, and record the removal in the spec's *Clarifications*. Keep two only when each adds something the other lacks (an FR for the behavior, an NFR for a measurable quality of it), and say what.
 
 ## 2. The question list and how to use it (Specify and Clarify)
 
@@ -42,7 +42,7 @@ The general list of 11 areas is one data file, [`.specify/riff/questions.json`](
 
 What the code does today is evidence, not a promise, unless an approved source says so. Existing performance and validation statements are historical or unverified where documented; reading code is not a test run.
 
-Write findings into files, not only into the conversation: a settled answer goes into the requirement text, a Clarifications bullet and the checklist; an unsettled behavior question is an Open Decision; a fact about current behavior goes into *Current Behavior* with its label; a technical question that would not change intent or acceptance is a Planning note.
+Write findings into files, not only into the conversation: a settled answer goes into the requirement text, its Open Decision row and the checklist; an unsettled behavior question is an Open Decision; a fact about current behavior goes into *Current Behavior* with its label; a technical question that would not change intent or acceptance is a Planning note.
 
 ## 3. Knowledge-source protocol
 
@@ -95,11 +95,18 @@ Rules for evidence:
 - If a comment and the code disagree, record both and the drift (candidate `DD-nn`); do not fix it.
 - Never present an approved contract as observed behavior, or the other way round. When evidence is missing or old, say so. Do not fill the gap with a plausible guess.
 - **Use only the labels above.** Your own reading, offered for the provider to confirm, is `REC`.
-- **An assumption that could change behavior is an Open Decision.** The same holds for scope, a default, compatibility, acceptance and how we test. An assumption may stay `UNCONFIRMED` only when being wrong would change none of these; say why. Every assumption and every `REC` the spec relies on is one line in *Assumptions*, with "If false"; the G1 approval screen shows them.
 
-## 4. Judging reasons
+## 4. Ask, assume and judge reasons
 
 How to ask questions is part of the Clarify skill (`speckit.clarify`).
+
+**Ask or assume.** For every point the request leaves unclear:
+- **Ask** (an Open Decision) when the answer really changes the feature: public API, scope, release behavior, compatibility, personal data, a clash with a rule, or two reasonable answers that lead to different products.
+- **Assume** when the answer follows from what the provider already said, keeps today's behavior, or is a small detail that is easy to change later.
+- **Never assume how the existing code works.** Check it in the code, or ask.
+- **What happens when an input is missing is never a small detail:** ask, unless the provider or an approved source already says.
+
+Every assumption, and every `REC` the spec relies on, is one line in *Assumptions* with an ID, the reason and "If false". One the provider has not confirmed stays `UNCONFIRMED`, and the G1 approval screen shows it.
 
 **Rationale quality.** A rationale for an exception, a deferral, a scope cut or an API/behavior choice must say what consumer need, risk or trade-off it serves. A bare preference or convenience ("because I want to test it", "just to try", "for now") is recorded verbatim as stated but is not a sufficient justification for production API or behavior. Do not reject it and do not decide for the developer. Ask one follow-up: what need or risk does this serve, and would a narrower form serve it (a test-only or debug-only seam, an opt-in, a deferral with owner and acceptor)? Until a sufficient rationale or a narrower form is recorded, the item stays `OPEN` (rationale insufficient); a purely personal-test reason may justify a test-only or debug-only scope, not a public default.
 
@@ -117,7 +124,7 @@ How to ask questions is part of the Clarify skill (`speckit.clarify`).
 - A postponed decision satisfies a condition only when its row is complete (section 1).
 - Never tick to reach a count, rewrite the spec to turn a box green, or invent a decision to close a gap.
 
-**Judgement only.** The script already checks that no Open Decision or conflict is `OPEN`, that no `[NEEDS CLARIFICATION]` mark remains without a postponed decision, that every area has a status and a filled last column, and that a postponed decision's row is complete. Do not add items for these.
+**Judgement only.** The script already checks that no Open Decision or conflict is `OPEN`, that no `[NEEDS CLARIFICATION]` mark remains without a postponed decision, that every area has a status and a filled last column, that a postponed decision's row is complete, and that every assumption line has an ID. Do not add items for these.
 
 **Proportional.** The checklist does not need one item per area. Start from the baseline, then add the extra items for areas that are `covered` or `open`, worded for this feature. Leave out areas that are `not applicable`. Do not pad. A small bug fix usually gives a short list (reproduction and expected behavior, edge cases, regression check). A performance or public API change adds target, compatibility, default and migration items.
 
@@ -127,7 +134,7 @@ How to ask questions is part of the Clarify skill (`speckit.clarify`).
 | Intent | observed problem and requested behavior are separate · affected actors are named · every FR has actor, trigger and outcome · every FR traces to a `PROVIDER` or `APPROVED` source · no two requirements state the same behavior · no requirement or success criterion says how to build it |
 | Stories and acceptance | user stories cover the main uses · every FR and NFR has at least one AC · every AC has an observable result and a named way to check it |
 | Scope | in and out of scope are explicit · each exclusion is recorded as a provider decision · each exclusion that meets one of the four cases (section 1) is postponed or recorded as a conflict · platform scope is explicit (iOS only) |
-| Assumptions | each assumption names who confirms it · no assumption that could change behavior is left `UNCONFIRMED` |
+| Assumptions | each assumption has a reason and "If false" · each says who confirmed it or who must · none is a point that must be asked (section 4) · none says how existing code works |
 | Questions | each promise of an affected module that the feature depends on, keeps or changes is covered by a requirement or an Open Decision · each input, result and stored thing in the request was taken through the 11 areas · no claim about existing behavior rests only on a name, declaration or comment |
 | Contracts | every conflict with an existing contract or constraint is recorded (section 6) · each conflict has a resolution the developer chose, with a sufficient reason · no obligation is recorded as a conflict |
 
@@ -167,9 +174,9 @@ Each part of a baseline row separated by `·` is its own item. Leave out items t
 2. **Say the rule's status**: Approved, Proposed or Unconfirmed (section 3). If only part of a document is approved, say which part.
 3. **Explain in plain words** what each side would force, and what changes in acceptance, compatibility or risk.
 4. **The developer decides**, with the three choices above. For an Approved rule, deviating needs an explicit exception. For a Proposed rule, the developer decides too: keep it or change it.
-5. **Record** it in *Contract Conflicts*: requirement, rule and status, the conflict in one line, options, the developer's choice and reason (`PROVIDER`), status, and whether the KB or an ADR needs updating. Keep the matching Open Decision until it is decided. Judge the reason (section 4, *Rationale quality*) before writing `DECIDED`.
+5. **Record** it in *Contract Conflicts*: requirement, rule and status, the conflict in one line, options, the developer's choice and reason (`PROVIDER`) with the date and who chose, status, and whether the KB or an ADR needs updating. Keep the matching Open Decision until it is decided. Judge the reason (section 4, *Rationale quality*) before writing `DECIDED`.
 6. **Status**: `OPEN` (no choice yet, or the reason is not sufficient) → `DECIDED` (the developer chose and gave a sufficient reason; confirmation at G1 pending). Only a person confirms a conflict at G1. **The agent never writes `G1-CONFIRMED`.** `WITHDRAWN` (the requirement no longer causes the conflict; the row is kept, and its choice column says what changed).
 
 A conflict about what the feature must do is decided during requirements and confirmed at G1. A conflict that only comes from a proposed technical solution belongs to the Plan stage: note it under *Planning notes*. A material conflict found after a gate sends the affected document back to that gate.
 
-The *Contract Conflicts* table and the *Clarifications* log stay in `spec.md`, so the planner and the reviewer see each deviation and each "KB or ADR update needed" flag. The change that owns the KB or ADR updates it, not Specify or Clarify.
+The *Contract Conflicts* table and the decision records stay in `spec.md`, so the planner and the reviewer see each deviation and each "KB or ADR update needed" flag. The change that owns the KB or ADR updates it, not Specify or Clarify.

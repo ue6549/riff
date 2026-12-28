@@ -220,6 +220,25 @@ def answered_feedback(spec_text):
     return found
 
 
+ASSUMPTION_RE = re.compile(r"^(?P<id>A-\d+)\s*\(\s*(?P<kind>ASSUMED|REC)\s*\)\s*:?\s*(?P<rest>.*)$", re.I)
+BULLET_RE = re.compile(r"^\s{0,3}(?:[-*+]|\d+[.)])\s+")
+NOTHING_LINE_RE = re.compile(r"^(none|none found|n/a)\.?$", re.I)
+
+
+def entries(numbered):
+    """[(line_number, text)] of a section: one entry per bullet or paragraph, with its continuation lines. Headings are not entries."""
+    out, open_entry = [], False
+    for number, line in numbered:
+        if not line.strip() or line.lstrip().startswith("#"):
+            open_entry = False
+        elif open_entry and not BULLET_RE.match(line) and not line.lstrip().startswith("|"):
+            out[-1] = (out[-1][0], out[-1][1] + " " + line.strip())
+        else:
+            out.append((number, BULLET_RE.sub("", line).strip()))
+            open_entry = not line.lstrip().startswith("|")
+    return out
+
+
 def checkbox_items(text):
     """(checked, id) for every checklist line, however indented or bulleted."""
     return [(m.group(1).lower() == "x", m.group(2)) for m in re.finditer(r"^\s*[-*]\s+\[( |x|X)\]\s+(CHK\d+)", clean(text), re.M)]

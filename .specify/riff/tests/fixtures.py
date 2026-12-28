@@ -72,7 +72,7 @@ none found
 
 ## Assumptions
 
-- The cache is not resized during a read (confirmed by provider).
+- A-001 (`ASSUMED`): The cache is not resized during a read. Why: a read is short. If false: the count can be stale. Confirmed by maintainer, 2026-12-22
 
 ## G1 Record
 

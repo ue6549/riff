@@ -52,6 +52,26 @@ class Screens(unittest.TestCase):
         self.assertEqual(said[4], "    A-003: No undo is needed. [maintainer, no date written]")
         self.assertEqual(len(said), 5)
 
+    def test_g1_shows_why_between_the_claim_and_if_false_and_leaves_it_off_a_confirmed_line(self):
+        said = assumptions.spec_lines("## Assumptions\n\n- A-001 (`ASSUMED`): Stay put. Why: it is today's behaviour. If false: the list jumps. UNCONFIRMED: maintainer\n"
+                                      "- A-002 (`ASSUMED`): Every call warns. Why: easy to change. If false: noise. Confirmed by Dana, 2026-12-28\n")
+        self.assertIn("    A-001: Stay put.\n      Why: it is today's behaviour.\n      If false: the list jumps.", "\n".join(said))
+        self.assertEqual(said[-1], "    A-002: Every call warns. [Dana, 2026-12-28]")
+
+    def test_g1_says_which_part_to_read_and_lists_decided_conflicts_and_points_to_look_at(self):
+        spec = ("# Spec\n\n## Part 1: read and approve this\n\n### Contract Conflicts\n\n"
+                "| ID | Conflict (one line) | Developer's choice and rationale | Status |\n|---|---|---|---|\n"
+                "| CON-001 | Keys may be personal data | 2026-12-28, Dana: show them | DECIDED |\n| CON-002 | Gone | withdrawn | WITHDRAWN |\n\n"
+                "### Points to look at\n\n- The advice is weak in flat lists.\n\n## Part 2: the record\n")
+        self.assertEqual(assumptions.reading_lines(spec, "specs/x/spec.md"),
+                         ["READ Part 1 of specs/x/spec.md before you approve (lines 1 to 15). Part 2 is the record behind it."])
+        self.assertEqual(assumptions.reading_lines("# Spec\n", "specs/x/spec.md"), ["READ specs/x/spec.md before you approve."])
+        self.assertEqual(assumptions.conflict_lines(spec), ["RULE CONFLICTS YOU DECIDED. Approving the specification confirms these:",
+                                                            "    CON-001: Keys may be personal data", "      Chosen: 2026-12-28, Dana: show them"])
+        self.assertEqual(assumptions.attention_lines(spec), ["LOOK AT THESE before you approve:", "    - The advice is weak in flat lists."])
+        self.assertEqual(assumptions.attention_lines("### Points to look at\n\nNone\n"), [])
+        self.assertEqual(assumptions.conflict_lines("### Contract Conflicts\n\nNone\n"), [])
+
     def test_the_words_confirmed_by_inside_a_claim_do_not_count_as_a_confirmation(self):
         said = "\n".join(assumptions.spec_lines("## Assumptions\n\n- A-001 (`ASSUMED`): The order is confirmed by the server. If false: it is lost.\n"))
         self.assertIn("A-001: The order is confirmed by the server.\n      If false: it is lost.", said)

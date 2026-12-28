@@ -7,7 +7,7 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: github-spec-kit
   source: preset:riff-requirements
-  version: 0.7.0
+  version: 0.8.0
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -44,14 +44,14 @@ Given that feature description, do this:
     2. Extract key concepts from description
        Identify: actors, actions, data, constraints
     3. The request is a starting point, not a complete requirement. Follow the steps of rubric section 2 with the question list in your session context. Look for each answer first (rubric section 3).
-    4. For unclear aspects: **never invent behavior, a default or a number**, and do not fill a gap from industry habit.
-       - It is an **Open Decision** (`OD-nnn`, OPEN) when the answer changes behavior, scope, a default, compatibility or how we test. Say why it matters, the options and what each one leads to. Do not choose the answer and do not recommend one.
+    4. For unclear aspects: **never invent behavior, a default or a number**, and do not fill a gap from industry habit. Rubric section 4 says which points are asked and which are assumed.
+       - A point to ask is an **Open Decision** (`OD-nnn`, OPEN). Say why it matters, the options and what each one leads to. If an option makes the feature bigger than the request, say how much bigger. Do not choose the answer and do not recommend one.
        - Put `[NEEDS CLARIFICATION: question, OD-nnn]` on the same line as the requirement that has the open question.
-       - A smaller point is an assumption: one line in *Assumptions*, with "If false".
+       - A point to assume is one line in *Assumptions*, with an ID, the reason and "If false". It stays `UNCONFIRMED`.
        - There is no limit on the number of Open Decisions. Prioritize them by impact: scope > security/privacy > user experience > technical details.
     5. Ask the user no questions in this stage. Record them; the Clarify stage asks them.
-    6. Fill User Scenarios & Testing section
-       Write the scenarios the request supports; what it does not settle is an Open Decision
+    6. Write the user stories (Part 1) and their acceptance checks (Part 2)
+       Write the scenarios the request supports; what it does not settle is an Open Decision or an assumption (rubric section 4)
     7. Generate Functional Requirements
        Each requirement must be testable
        Each one names its source: the provider's words or an approved decision
@@ -60,7 +60,9 @@ Given that feature description, do this:
     8. Define Success Criteria (guidelines below)
     9. Identify Key Entities (if data involved)
 
-4. Write the specification to `spec.md` using the template structure, replacing placeholders with concrete details derived from the feature description while preserving section order and headings.
+4. Write the specification to `spec.md` using the template structure, replacing placeholders with concrete details derived from the feature description while preserving section order and headings. Follow the form's comments.
+   - **Part 1 is what the developer approves and what Plan must follow.** Keep it short and plain. **Say everything once:** Part 2 adds detail and never restates Part 1.
+   - Anything the developer should know before approving goes into Part 1 (*Points to look at*), not only into the chat.
    - Keep what the provider wants, approved contracts, facts from sources, and your suggestions visibly apart (rubric section 3).
    - Record a clash with an existing rule in *Contract Conflicts* (rubric section 6).
    - DO NOT create any checklists that are embedded in the spec.
@@ -69,7 +71,7 @@ Given that feature description, do this:
 
 6. **Check once.** Re-read the spec and the checklist and fix your own mistakes. If a box needs a decision, leave it unticked. Ask yourself:
    - Does a requirement rest on what the code does today, or on your own suggestion?
-   - Did you settle an unknown by assuming?
+   - Did you assume something that rubric section 4 says to ask?
    - Did you say how existing code behaves because of a name or a comment?
 
 7. Fill the **G1 Record**. *Readiness result* is `READY FOR G1 REVIEW` only if every box is ticked and nothing is OPEN; otherwise `NOT READY`. *Open blockers* is exactly `none`, or the IDs that still block.
@@ -80,6 +82,7 @@ Report to the user:
 - the feature directory and the path of `spec.md`
 - the unticked checklist items
 - the Open Decisions, ranked by impact (do not invent answers)
+- the assumptions and the points to look at
 - the contract conflicts and the status of each rule
 - what you could not check
 - what you fixed when you checked

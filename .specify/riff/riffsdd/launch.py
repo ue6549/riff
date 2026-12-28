@@ -21,6 +21,7 @@ from . import questions, scope
 from .common import Fail, Feature, git_path, notify
 
 DEFAULT_TIMEOUT = 3300  # seconds; the workflow step timeout must be larger so this watchdog fires first
+STAGE_TIMEOUT = {"clarify": 4 * 3600}  # a person answers questions and thinks inside this session; the step allows 6 hours
 NAMESPACE = uuid.UUID("6f0b8d52-7f0e-4a73-9f58-0a6c2f5a1d11")
 SETTINGS_FLAGS = ("disableAllHooks", "allowManagedHooksOnly")
 # Claude Code's names for the general tool names in policy.json. Another agent translates the same names to its own.
@@ -284,6 +285,11 @@ def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, 
         initial_prompt(stage, feature, description, feedback_text, problems)]
 
 
+def session_limit(stage, timeout=None):
+    """Seconds one session may run. `RIFF_SESSION_TIMEOUT` replaces the limit of every stage."""
+    return int(timeout or os.environ.get("RIFF_SESSION_TIMEOUT") or STAGE_TIMEOUT.get(stage, DEFAULT_TIMEOUT))
+
+
 def launch(root, stage, feature, run_id, description="", feedback_text="", timeout=None, claude="claude", problems=(), note=""):
     from .common import current_branch
     policy = pol.load_policy()
@@ -306,7 +312,7 @@ def launch(root, stage, feature, run_id, description="", feedback_text="", timeo
         json.dump(settings, handle, indent=1)
     selftest_hook(root, settings, stage, feature, sid)
     before = scope.snapshot(root)
-    limit = int(timeout or os.environ.get("RIFF_SESSION_TIMEOUT") or DEFAULT_TIMEOUT)
+    limit = session_limit(stage, timeout)
     evidence = {"session": sid, "run_id": run_id, "stage": stage, "attempt": attempt, "feature": feature.id, "started_at": time.time(),
                 "status": "started", "timeout": limit, "before": before, "branch": current_branch(root)}
     scope.save(root, sid, evidence)

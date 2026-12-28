@@ -1,11 +1,14 @@
 """Once a spec says it is ready, and again before approval, nothing may be closed by a word alone: every readiness area is filled in, a settled
 decision or conflict says how it was settled, and a postponed one says why, at what risk, who owns it, who accepted it and when."""
 import io
+import os
 import re
 import unittest
+from unittest import mock
 
 from fixtures import *  # noqa
 from riffsdd import assumptions, docs, launch, stages, validate
+from riffsdd.common import Fail
 
 SPEC = "specs/001-cache-count/spec.md"
 TEMPLATE = os.path.join(REPO, ".specify", "templates", "overrides", "spec-template.md")
@@ -132,12 +135,34 @@ class Postponed(Base):
         self.assertTrue(self.check().ok, self.check().errors)
 
 
+class AssumptionLines(Base):
+    LINE = "- A-001 (`ASSUMED`): The cache is not resized during a read."
+
+    def test_a_line_the_screen_cannot_read_stops_once_the_spec_says_it_is_ready(self):
+        for written in ("- The cache is not resized (accepted by the provider).", "- A-001: no kind written.", "- [assumption]"):
+            self.write((self.LINE, written + "\n" + self.LINE))
+            self.assert_stops("ASSUMPTION_UNREADABLE", "line ", "A-001 (`ASSUMED` or `REC`)")
+
+    def test_unfinished_work_may_have_such_a_line(self):
+        self.write((self.LINE, "- a loose note\n" + self.LINE), ready=False, od_status="OPEN")
+        self.assertTrue(self.check().ok, self.check().errors)
+        self.assertIn("ASSUMPTION_UNREADABLE", [c for c, _m, _a in self.check(True).errors])
+
+
 class Screen(Base):
     def test_each_postponed_decision_is_one_line_with_who_and_when(self):
         text = self.write(("## Success Criteria", deferral() + "## Success Criteria"), od_status="ACCEPTED-DEFERRAL")
         self.assertEqual(assumptions.deferral_lines(text), ["POSTPONED. Approving the specification accepts that these stay unanswered:",
                                                             "    OD-001: Which default? [accepted by maintainer, 2026-12-27]"])
-        self.assertTrue(assumptions.for_gate(self.f, "g1").startswith("POSTPONED."))
+        self.assertEqual(assumptions.for_gate(self.f, "g1").split("\n")[:2], ["READ %s before you approve." % SPEC,
+                                                                              "POSTPONED. Approving the specification accepts that these stay unanswered:"])
+
+    def test_the_whole_screen_has_the_decided_conflicts_and_the_points_to_look_at(self):
+        self.write(("none found", CONFLICT % ("2026-12-28, Dana: keep the rule", "DECIDED")),
+                   ("## Success Criteria", "## Points to look at\n\n- The advice is weak.\n\n## Success Criteria"))
+        said = assumptions.for_gate(self.f, "g1")
+        self.assertIn("    CON-001: A default is added\n      Chosen: 2026-12-28, Dana: keep the rule", said)
+        self.assertIn("LOOK AT THESE before you approve:\n    - The advice is weak.", said)
 
     def test_nothing_postponed_adds_nothing_and_document_text_cannot_redraw_the_screen(self):
         self.assertEqual(assumptions.deferral_lines(self.write()), [])
@@ -152,6 +177,18 @@ class Form(unittest.TestCase):
     def setUp(self):
         with open(TEMPLATE, encoding="utf-8") as handle:
             self.text = handle.read()
+
+    def test_part_1_holds_what_is_approved_and_keeps_the_headings_the_script_reads(self):
+        first, second = self.text.split("\n## Part 2")
+        for title in ("### Summary", "#### Assumptions", "#### Accepted Risks and Deferrals", "#### Contract Conflicts", "#### Points to look at",
+                      "### Scope", "### User Story 1", "#### Functional Requirements", "#### Key Entities", "### Success Criteria", "### G1 Record"):
+            self.assertIn("\n" + title, first)
+        for title in ("### Acceptance Checks", "### Edge Cases", "### Open Decisions", "### Current Behavior", "### Requirements Readiness Assessment",
+                      "### Planning notes", "### Clarifications"):
+            self.assertIn("\n" + title, second)
+
+    def test_an_answer_record_in_part_2_is_read(self):
+        self.assertEqual(docs.answered_feedback(self.text.replace("     Write `None` until there is something. -->", "     -->\n\n- RF-01 answered: yes")), {"RF-01"})
 
     def test_the_unfilled_form_is_never_a_written_spec(self):
         self.assertTrue(docs.is_untouched_spec(self.text))
@@ -177,7 +214,7 @@ class Form(unittest.TestCase):
             r.write(SPEC, spec_text)
             report = validate.validate_g1(f, strict=True)[0]
             self.assertTrue(report.ok, report.errors)
-            self.assertEqual(assumptions.for_gate(f, "g1"), "Assumptions and agent suggestions waiting for confirmation: none.")
+            self.assertEqual(assumptions.for_gate(f, "g1"), "READ %s before you approve.\nAssumptions and agent suggestions waiting for confirmation: none." % SPEC)
         finally:
             r.cleanup()
 
@@ -188,6 +225,30 @@ class Question(unittest.TestCase):
         stages.ask_continue("clarify", ["problem %d" % n for n in range(1, 10)], stdin=io.StringIO("2\n"), out=out, failed=True)
         self.assertIn("  - problem 6\n  - and 3 more\n", out.getvalue())
         self.assertNotIn("problem 7", out.getvalue())
+
+
+class Start(unittest.TestCase):
+    """What is checked before the first session, so a run does not fail after every question was answered."""
+
+    def test_an_empty_git_user_name_stops_the_run_at_the_start(self):
+        r = Repo(full=True)
+        try:
+            r.git("config", "--unset", "user.name")
+            with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}), \
+                    mock.patch.object(stages.shutil, "which", return_value="/bin/true"):
+                with self.assertRaises(Fail) as caught:
+                    stages.preflight(r.root, "g1", new_name="a-name", description="a change")
+            self.assertEqual(caught.exception.title, "approver unknown")
+            self.assertIn("git config user.name", caught.exception.next_action)
+        finally:
+            r.cleanup()
+
+    def test_clarify_gets_longer_than_the_other_stages_and_the_setting_replaces_both(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("RIFF_SESSION_TIMEOUT", None)
+            self.assertEqual([launch.session_limit(s) for s in ("specify", "clarify", "plan")], [3300, 14400, 3300])
+            os.environ["RIFF_SESSION_TIMEOUT"] = "60"
+            self.assertEqual(launch.session_limit("clarify"), 60)
 
 
 class Launcher(unittest.TestCase):

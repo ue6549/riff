@@ -230,7 +230,7 @@ class Gate(Base):
             stages.gate_ready(self.r.root, self.f, "g1")
         self.assertIn("RF-01", caught.exception.reason)
         for ident in ("RF-01", "TF-02", "AF-03"):
-            self.r.write("specs/%s/spec.md" % FID, good.replace("## Assumptions\n", "## Assumptions\n\n- %s was discussed but not decided.\n" % ident, 1))
+            self.r.write("specs/%s/spec.md" % FID, good.replace("## Assumptions\n", "## Assumptions\n\n- A-009 (`ASSUMED`): %s was discussed but not decided. If false: unknown.\n" % ident, 1))
             with self.assertRaises(Fail):  # a mention does not answer anything
                 stages.gate_ready(self.r.root, self.f, "g1")
         answers = "".join("- %s answered: decided by the provider\n" % i for i in ("RF-01", "TF-02", "AF-03"))

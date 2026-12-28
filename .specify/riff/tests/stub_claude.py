@@ -153,7 +153,7 @@ elif mode == "plan-blocked-partial":
 elif mode == "plan-resolved":
     g2(rf=[("RF-01", "RESOLVED (2026-12-22: spec now says an empty section returns 0)")])
 elif mode == "clarify-mention-rf":
-    text = read(F + "spec.md").replace("## Assumptions\n", "## Assumptions\n\n- Note: RF-01 from plan.md was discussed but not decided.\n")
+    text = read(F + "spec.md").replace("## Assumptions\n", "## Assumptions\n\n- A-009 (`ASSUMED`): RF-01 from plan.md was discussed but not decided. If false: unknown.\n")
     write(F + "spec.md", text)
 elif mode == "clarify-answer-rf":
     text = read(F + "spec.md").replace("## Assumptions\n", "## Clarifications\n\n### Session 2026-12-22\n\n- Q: empty section? -> A: returns 0 (RF-01 from plan.md; answered by provider)\n- RF-01 answered: an empty section returns 0\n\n## Assumptions\n")

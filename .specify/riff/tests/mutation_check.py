@@ -19,6 +19,14 @@ SPECIFY_DIR = os.path.dirname(os.path.dirname(HERE))
 
 # (name, file under riffsdd/, original text, mutated text, tests expected to fail)
 MUTATIONS = [
+    ("an assumption line the screen cannot read does not stop", "validate.py", "        _assumption_problems(body, report, spec_rel)\n", "",
+     ["test_readiness.AssumptionLines"]),
+    ("decided conflicts and points to look at are left off the G1 screen", "assumptions.py", "(deferral_lines, conflict_lines, spec_lines, attention_lines)",
+     "(deferral_lines, spec_lines)", ["test_readiness.Screen.test_the_whole_screen_has_the_decided_conflicts_and_the_points_to_look_at"]),
+    ("a run starts without a git user name", "stages.py", "    approval.approver_name(root)  #", "    None  #",
+     ["test_readiness.Start.test_an_empty_git_user_name_stops_the_run_at_the_start"]),
+    ("Clarify gets the short session limit", "launch.py", "STAGE_TIMEOUT.get(stage, DEFAULT_TIMEOUT)", "DEFAULT_TIMEOUT",
+     ["test_readiness.Start.test_clarify_gets_longer_than_the_other_stages_and_the_setting_replaces_both"]),
     ("writes outside the repository are allowed", "policy.py", "return False, \"%s is outside the repository;", "return True, \"%s is outside the repository;",
      ["test_policy_hook.Policy.test_every_write_outside_the_repository_is_refused"]),
     ("MCP tools are not denied", "launch.py", " + [\"mcp__*\"]", "",
@@ -118,7 +126,7 @@ MUTATIONS = [
      ["test_readiness.Postponed"]),
     ("the agent may accept a postponed decision", "validate.py", "NOT_A_PERSON = (\"agent\", \"the agent\")", "NOT_A_PERSON = ()",
      ["test_readiness.Postponed"]),
-    ("postponed decisions are hidden from the approval screen", "assumptions.py", "(deferral_lines, spec_lines)", "(spec_lines,)",
+    ("postponed decisions are hidden from the approval screen", "assumptions.py", "(deferral_lines, conflict_lines,", "(conflict_lines,",
      ["test_readiness.Screen"]),
     ("sessions are not told the writing and approval rules", "launch.py", "% (stage, feature.id, feature.rel, sid, run_id, APPROVAL_RULE, STAGE_PERSONA[stage], WRITING_RULE)",
      "% (stage, feature.id, feature.rel, sid, run_id, \"\", STAGE_PERSONA[stage], \"\")",

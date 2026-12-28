@@ -7,7 +7,8 @@ markers, and the feedback entries. A control record it cannot read stops the gat
 traceability or matrix contents.
 
 Once a spec says it is ready, and again before approval, G1 also checks that nothing was closed by a word alone: every readiness area is
-filled in, a settled Open Decision or conflict says how it was settled, and a postponed one says why, by whom and when.
+filled in, a settled Open Decision or conflict says how it was settled, a postponed one says why, by whom and when, and every assumption line
+can be read.
 
 Two strengths: lenient (after a session: a valid incomplete outcome is accepted) and strict (before approval: ready and nothing open)."""
 from __future__ import annotations
@@ -222,6 +223,15 @@ def _deferral_problems(body, report, artifact):
                 report.error("DEFERRAL_INCOMPLETE", "line %d: the postponed decision %s lacks: %s. %s" % (number, key, ", ".join(lacking), never), artifact)
 
 
+def _assumption_problems(body, report, artifact):
+    """Every line under `Assumptions` has an ID and a kind, so the approval screen can show it with its \"If false\"."""
+    for number, raw in docs.entries(docs.section_lines(body, "Assumptions")):
+        plain = docs.plain(raw)
+        if not docs.NOTHING_LINE_RE.match(plain) and not docs.ASSUMPTION_RE.match(plain):
+            report.error("ASSUMPTION_UNREADABLE", "line %d: cannot read this line under `Assumptions`: %r. Write `- A-001 (`ASSUMED` or `REC`): <text>. "
+                         "Why: ... If false: ...`, or `None`." % (number, raw[:70]), artifact)
+
+
 def g1_blockers(spec_text, items, report, artifact):
     """What keeps G1 from approval, computed from the explicit control records only. Records that cannot be read are errors in `report`."""
     body = docs.uncomment(spec_text)
@@ -279,6 +289,7 @@ def validate_g1(feature, strict=False):
         _area_problems(body, report, spec_rel)
         _settled_problems(body, report, spec_rel)
         _deferral_problems(body, report, spec_rel)
+        _assumption_problems(body, report, spec_rel)
     if not re.search(r"\*\*N?FR-\d", docs.clean(text)):
         report.warn("NO_REQUIREMENTS", "no **FR-nnn** requirement found", spec_rel)
     if not items and not report.errors:

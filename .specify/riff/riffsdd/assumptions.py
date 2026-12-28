@@ -1,5 +1,6 @@
-"""What an approval screen shows before the developer approves: postponed decisions, assumptions and agent suggestions, unconfirmed and
-confirmed (G1), and the plan's assumptions that are not proven (G2). A line that cannot be read is shown as written, never dropped."""
+"""What an approval screen shows before the developer approves: which part of the file to read, postponed decisions, rule conflicts that were
+decided, assumptions and agent suggestions, unconfirmed and confirmed, and points to look at (G1), and the plan's assumptions that are not
+proven (G2). A line that cannot be read is shown as written, never dropped."""
 from __future__ import annotations
 
 import re
@@ -8,12 +9,10 @@ from . import docs, validate
 
 WIDTH = 110
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # document text must not be able to redraw the approval screen
-_ENTRY = re.compile(r"^(?P<id>A-\d+)\s*\(\s*(?P<kind>ASSUMED|REC)\s*\)\s*:?\s*(?P<rest>.*)$", re.I)
 # "Confirmed by" counts only where a sentence starts, so "the order is confirmed by the server" is not a confirmation
 _STATUS = re.compile(r"\bUNCONFIRMED\b|(?:^|(?<=[.;!?]\s)|(?<=[.;!?]\)\s))Confirmed by\b")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_NONE = re.compile(r"^(none|none found|n/a)\.?$", re.I)
-_BULLET = re.compile(r"^\s{0,3}(?:[-*+]|\d+[.)])\s+")
+_NONE = docs.NOTHING_LINE_RE
 
 
 def _short(text, where):
@@ -23,7 +22,7 @@ def _short(text, where):
 
 def _confirmed_line(match, claim, confirmation):
     """One short line: what was confirmed, by whom and when. The name and date are never the part that is cut off."""
-    claim = " ".join(_CONTROL.sub(" ", re.split(r"(?i)\bif false\s*:", claim)[0]).split())
+    claim = " ".join(_CONTROL.sub(" ", re.split(r"(?i)\b(?:why|if false)\s*:", claim)[0]).split())
     said = _CONTROL.sub(" ", confirmation[len("Confirmed by"):])
     date = _DATE.search(said)
     name = re.sub(r"\s+on$", "", " ".join(_DATE.sub(" ", said).split()).strip(" ,;:.()|-"))
@@ -31,20 +30,6 @@ def _confirmed_line(match, claim, confirmation):
     if len(claim) > 60:
         claim = claim[:60].rsplit(" ", 1)[0] + " ..."
     return "    %s: %s [%s, %s]" % (label, claim, name[:30] or "no name written", date.group(0) if date else "no date written")
-
-
-def _entries(numbered):
-    """[(line_number, text)] of a section: one entry per bullet or paragraph, with its continuation lines. Headings are not entries."""
-    out, open_entry = [], False
-    for number, line in numbered:
-        if not line.strip() or line.lstrip().startswith("#"):
-            open_entry = False
-        elif open_entry and not _BULLET.match(line) and not line.lstrip().startswith("|"):
-            out[-1] = (out[-1][0], out[-1][1] + " " + line.strip())
-        else:
-            out.append((number, _BULLET.sub("", line).strip()))
-            open_entry = not line.lstrip().startswith("|")
-    return out
 
 
 def deferral_lines(text):
@@ -71,12 +56,12 @@ def spec_lines(text):
     if not numbered and not any(docs.plain(t).lower().startswith("assumptions") for _l, t, _n in docs.headings(docs.uncomment(text))):
         return ["The specification has no Assumptions section."]
     groups, confirmed = {"ASSUMED": [], "REC": [], None: []}, []
-    for number, raw in _entries(numbered):
+    for number, raw in docs.entries(numbered):
         plain = docs.plain(raw)
         if _NONE.match(plain):
             continue
         where = "spec.md line %d" % number
-        match = _ENTRY.match(plain)
+        match = docs.ASSUMPTION_RE.match(plain)
         if not match:
             groups[None].append(["    " + _short(raw, where)])
             continue
@@ -87,8 +72,12 @@ def spec_lines(text):
             continue
         claim = rest[:status.start()] if status else rest
         said, _sep, false = re.split(r"(?i)(\bif false\s*:)", claim, maxsplit=1) if re.search(r"(?i)\bif false\s*:", claim) else (claim, "", "")
-        groups[match.group("kind").upper()].append(["    %s: %s" % (match.group("id"), _short(said.strip(), where)),
-                                                    "      If false: " + (_short(false.strip(), where) if false.strip() else "not written")])
+        said, _sep, why = re.split(r"(?i)(\bwhy\s*:)", said, maxsplit=1) if re.search(r"(?i)\bwhy\s*:", said) else (said, "", "")
+        shown = ["    %s: %s" % (match.group("id"), _short(said.strip(), where))]
+        if why.strip():
+            shown.append("      Why: " + _short(why.strip(), where))
+        shown.append("      If false: " + (_short(false.strip(), where) if false.strip() else "not written"))
+        groups[match.group("kind").upper()].append(shown)
     titles = (("ASSUMED", "Assumptions:"), ("REC", "Suggestions from the agent that the specification relies on:"),
               (None, "Lines the script could not read, shown as written:"))
     out = []
@@ -134,7 +123,8 @@ def plan_lines(text):
             if rest:
                 found.append("      %s" % _short(rest, where))
     in_table = {n for n, _line in numbered if _line.strip().startswith("|")}
-    unread += [(n, t) for n, t in _entries([(n, line) for n, line in numbered if n not in in_table and _BULLET.match(line)]) if not _NONE.match(docs.plain(t))]
+    unread += [(n, t) for n, t in docs.entries([(n, line) for n, line in numbered if n not in in_table and docs.BULLET_RE.match(line)])
+               if not _NONE.match(docs.plain(t))]
     out = []
     if found or unread:
         out.append("NOT PROVEN. Approving the plan accepts these:")
@@ -149,6 +139,51 @@ def plan_lines(text):
     return out
 
 
+def reading_lines(text, rel):
+    """Which part of the file the developer reads before approving."""
+    second = next((n for _level, title, n in docs.headings(docs.uncomment(text)) if docs.plain(title).lower().startswith("part 2")), None)
+    if second is None:
+        return ["READ %s before you approve." % rel]
+    return ["READ Part 1 of %s before you approve (lines 1 to %d). Part 2 is the record behind it." % (rel, second - 1)]
+
+
+def conflict_lines(text):
+    """One entry for each rule conflict the developer decided: approving confirms it."""
+    body = docs.uncomment(text)
+    out = []
+    for row in docs.register_rows(docs.section_lines(body, "Contract Conflicts"), "CON")[0]:
+        match = validate.CONFLICT_STATUS_RE.match(row["status"] or "")
+        if not match or match.group(1).upper() not in ("DECIDED", "G1-CONFIRMED"):
+            continue
+        where = "spec.md line %d" % row["line"]
+        said = lambda start: docs.plain(next((v for k, v in row["cells"].items() if start in k), ""))
+        out.append("    %s: %s" % (row["id"], _short(said("conflict"), where)))
+        out.append("      Chosen: " + _short(said("choice"), where))
+    if out:
+        out.insert(0, "RULE CONFLICTS YOU DECIDED. Approving the specification confirms these:")
+    return out
+
+
+def attention_lines(text):
+    """The points the developer should look at, as written."""
+    out = []
+    for number, raw in docs.entries(docs.section_lines(docs.uncomment(text), "Points to look at")):
+        if not _NONE.match(docs.plain(raw)):
+            out.append("    - " + _short(docs.plain(raw), "spec.md line %d" % number))
+    if out:
+        out.insert(0, "LOOK AT THESE before you approve:")
+    return out
+
+
 def for_gate(feature, gate):
-    name, parts = {"g1": ("spec.md", (deferral_lines, spec_lines)), "g2": ("plan.md", (plan_lines,))}.get(gate, (None, ()))
-    return "\n".join(line for part in parts for line in part(docs.read_text(feature.path(name))))
+    if gate not in ("g1", "g2"):
+        return ""
+    name = "spec.md" if gate == "g1" else "plan.md"
+    text = docs.read_text(feature.path(name))
+    lines = []
+    if gate == "g1":
+        lines += reading_lines(text, feature.relpath(name))
+    parts = (deferral_lines, conflict_lines, spec_lines, attention_lines) if gate == "g1" else (plan_lines,)
+    for part in parts:
+        lines += part(text)
+    return "\n".join(lines)
