@@ -2,9 +2,9 @@
   "schema_version": "1.0",
   "presets": {
     "riff-requirements": {
-      "version": "0.8.1",
+      "version": "0.9.0",
       "source": "local",
-      "manifest_hash": "sha256:59608b4991315674ee718e723b929d9501bd66353292259842c73b5dcca31b48",
+      "manifest_hash": "sha256:70bf001f8c481c5737c3f3bbb47533061cccb9ea09c0834edd3423bcb9a68d15",
       "enabled": true,
       "priority": 5,
       "registered_commands": {
@@ -27,12 +27,12 @@
           "speckit-clarify"
         ]
       },
-      "installed_at": "2026-12-28T06:16:33.576804+00:00"
+      "installed_at": "2026-12-28T18:45:36.025079+00:00"
     },
     "riff-design": {
-      "version": "0.5.0",
+      "version": "0.6.0",
       "source": "local",
-      "manifest_hash": "sha256:8e3a37323bad7132f6c851a87680eb8835d8a1dc349e785ccd388865b91e8e9f",
+      "manifest_hash": "sha256:a4ad0af97d6979a3ca489ff3f6ac3c3b45edc2941db32584aeee50e7a27d8957",
       "enabled": true,
       "priority": 6,
       "registered_commands": {
@@ -51,7 +51,7 @@
           "speckit-plan"
         ]
       },
-      "installed_at": "2026-12-28T06:16:33.819241+00:00"
+      "installed_at": "2026-12-28T18:45:36.262223+00:00"
     },
     "riff-delivery": {
       "version": "0.1.1",
@@ -79,7 +79,7 @@
           "speckit-analyze"
         ]
       },
-      "installed_at": "2026-12-28T06:16:34.057110+00:00"
+      "installed_at": "2026-12-28T18:45:36.495791+00:00"
     }
   }
 }

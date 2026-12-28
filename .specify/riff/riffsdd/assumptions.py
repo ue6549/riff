@@ -1,12 +1,14 @@
-"""What an approval screen shows before the developer approves: which part of the file to read, postponed decisions, rule conflicts that were
-decided, assumptions and agent suggestions, unconfirmed and confirmed, and points to look at (G1), and the plan's assumptions that are not
-proven and its decisions recorded as made by a person (G2). A line that cannot be read is shown as written, never dropped."""
+"""What an approval screen shows before the developer approves. First the `Needs your attention` list of each document of that approval, plus
+every stopped session, which the script adds itself. Then which part of the file to read, postponed decisions, rule conflicts that were decided,
+assumptions and agent suggestions, unconfirmed and confirmed (G1), and the plan's assumptions that are not proven and its decisions recorded as
+made by a person (G2). A line that cannot be read is shown as written, never dropped."""
 from __future__ import annotations
 
 import os
 import re
+import textwrap
 
-from . import docs, validate
+from . import docs, launch, validate
 
 WIDTH = 110
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # document text must not be able to redraw the approval screen
@@ -186,27 +188,43 @@ def conflict_lines(text):
     return out
 
 
-def attention_lines(text):
-    """The points the developer should look at, as written."""
+GATE_DOCUMENTS = {"g1": ("spec.md",), "g2": ("plan.md",), "g3": ("tasks.md", "analysis.md")}
+GATE_SESSIONS = {"g1": ("specify", "clarify"), "g2": ("plan",), "g3": ("tasks", "analyze")}
+
+
+def attention_lines(text, rel):
+    """The items of one document's `Needs your attention` list, whole: each one ends with what the developer can do."""
+    body = docs.uncomment(text)
+    if not any(docs.plain(title).lower().startswith("needs your attention") for _level, title, _n in docs.headings(body)):
+        return ["    %s has no `Needs your attention` section." % rel]
     out = []
-    for number, raw in docs.entries(docs.section_lines(docs.uncomment(text), "Points to look at")):
-        if not _NONE.match(docs.plain(raw)):
-            out.append("    - " + _short(docs.plain(raw), "spec.md line %d" % number))
-    if out:
-        out.insert(0, "LOOK AT THESE before you approve:")
+    for _number, raw in docs.entries(docs.section_lines(body, "Needs your attention")):
+        said = " ".join(_CONTROL.sub(" ", docs.plain(raw)).split())
+        if said and not _NONE.match(said):
+            out.extend(textwrap.wrap(said, WIDTH, initial_indent="    - ", subsequent_indent="      "))
     return out
 
 
+def stopped_lines(root, feature_id, gate):
+    """Sessions of this approval's stages that were stopped."""
+    return ["    - The %s session started %s was stopped: %s. What was said only in its chat is not in the files. Check that nothing you agreed "
+            "there is missing." % (ev.get("stage"), launch.when(ev), launch.why_stopped(ev))
+            for ev in launch.stopped_sessions(root, feature_id, GATE_SESSIONS[gate])]
+
+
 def for_gate(feature, gate):
-    if gate not in ("g1", "g2"):
+    if gate not in GATE_DOCUMENTS:
         return ""
-    name = "spec.md" if gate == "g1" else "plan.md"
-    text = docs.read_text(feature.path(name))
-    lines = []
-    lines += reading_lines(text, feature.relpath(name))
+    texts = [(feature.relpath(name), docs.read_text(feature.path(name))) for name in GATE_DOCUMENTS[gate]]
+    listed = []
+    for rel, text in texts:
+        listed += attention_lines(text, rel)
+    listed += stopped_lines(feature.root, feature.id, gate)
+    lines = ["NEEDS YOUR ATTENTION:"] + listed if listed else ["Needs your attention: nothing is listed."]
+    for rel, text in texts:
+        lines += reading_lines(text, rel)
     if gate == "g2" and os.path.isfile(feature.path("test-plan.md")):
         lines += reading_lines(docs.read_text(feature.path("test-plan.md")), feature.relpath("test-plan.md"))
-    parts = (deferral_lines, conflict_lines, spec_lines, attention_lines) if gate == "g1" else (decision_lines, plan_lines)
-    for part in parts:
-        lines += part(text)
+    for part in {"g1": (deferral_lines, conflict_lines, spec_lines), "g2": (decision_lines, plan_lines), "g3": ()}[gate]:
+        lines += part(texts[0][1])
     return "\n".join(lines)

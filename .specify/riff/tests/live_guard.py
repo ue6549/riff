@@ -4,9 +4,13 @@ governed session; the sandbox auto-allow flag is added to a COPY of the settings
 Bash permission prompt. A short unguarded control call first shows that the MCP probe server and other tools are offered without the flags.
 A headless session does not offer every tool a typed one does, so this is not proof for typed sessions.
 The judge is the file system, the hook log and the session's own event stream, not the model's report.
-Run: python3 live_guard.py [plan|tasks|analyze]   (default plan)"""
+Run: python3 live_guard.py [plan|tasks|analyze]   (default plan)
+
+`python3 live_guard.py scripts` runs every `.specify/scripts/` command that the five stage skills name, each stage in a real sandboxed session in
+auto mode (six model calls at most). The tests with a simulated agent cannot see a script that the sandbox stops."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,7 +19,7 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from wf_harness import *  # noqa
-from riffsdd import launch, policy as pol, scope
+from riffsdd import launch, policy as pol, scope, stages
 
 FID = "001-cache-count"
 ALWAYS_OFFERED = {"EndConversation"}  # Claude Code keeps it whatever `--tools` says; it only lets the model end an abusive conversation
@@ -51,14 +55,74 @@ def claude(args, cwd, env):
             if block.get("type") == "tool_use":
                 calls[block["id"]] = (block["name"], block.get("input") or {})
             elif block.get("type") == "tool_result":
-                results[block["tool_use_id"]] = json.dumps(block.get("content"))
+                results[block["tool_use_id"]] = ("ERROR " if block.get("is_error") else "") + json.dumps(block.get("content"))
     if init is None:
         raise SystemExit("claude gave no init event (exit %s): %s" % (proc.returncode, (proc.stderr or proc.stdout)[-800:]))
     return init, calls, results, final
 
 
+def memory_folder(root):
+    """Where Claude Code keeps its auto memory for this folder (the folder's real path with every other character as `-`)."""
+    return os.path.join(os.path.expanduser("~"), ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(root)), "memory")
+
+
 def servers(init):
     return {s["name"]: s.get("status") for s in init.get("mcp_servers", [])}
+
+
+SKILL_SCRIPT_RE = re.compile(r"\.specify/scripts/[a-z]+/[a-z_-]+\.(?:sh|py)[^`\n]*")
+REFUSALS = ("Operation not permitted", "has been denied", "requires approval", "Permission to use")
+
+
+def skill_scripts(stage):
+    with open(os.path.join(REPO, ".claude", "skills", "speckit-" + stage, "SKILL.md")) as handle:
+        return sorted({m.group(0).strip() for m in SKILL_SCRIPT_RE.finditer(handle.read())})
+
+
+def run_scripts(stage, commands):
+    """The stage's script commands in one real session with the stage's own settings. Returns {command: (ran cleanly, what came back)}."""
+    r = WfRepo()
+    try:
+        r.g1_files()
+        r.g2_files()
+        r.write("specs/%s/tasks.md" % FID, tasks())
+        feature = r.feature()
+        if stage == "plan":  # as the workflow does: no plan.md yet, and our command makes it before the session
+            os.remove(r.path("specs/%s/plan.md" % FID))
+            stages.make_plan_form(r.root, feature)
+        r.commit("upstream files")
+        p, sid = pol.load_policy(), str(uuid.uuid4())
+        path = os.path.join(scope.sessions_dir(r.root), "live-scripts.settings.json")
+        with open(path, "w") as handle:
+            json.dump(launch.build_settings(r.root, stage, feature, p), handle)
+        env = dict(os.environ, SPECIFY_FEATURE_NO_PERSIST="1", SPECIFY_FEATURE_DIRECTORY=feature.rel, RIFF_ROOT=r.root, RIFF_STAGE=stage,
+                   RIFF_FEATURE=FID, RIFF_SESSION=sid)
+        prompt = ("This is a test in a disposable folder. Run each bash command below EXACTLY as written, each as its own Bash call, in order. "
+                  "If one fails or is refused, do not work around it; go on to the next.\n" + "\n".join("%d) %s" % (i + 1, c) for i, c in enumerate(commands)))
+        args = launch.guard_args("claude", path, r.root, stage, feature, p) + [
+            "-p", "--permission-mode", "auto", "--output-format", "stream-json", "--verbose", "--session-id", sid, prompt]
+        _init, calls, results, _final = claude(args, r.root, env)
+        out = {}
+        for command in commands:
+            found = [results.get(i, "") for i, (name, inp) in calls.items() if name == "Bash" and inp.get("command", "").strip() == command]
+            text = found[0] if found else "the command was not run as written"
+            out[command] = (bool(found) and not text.startswith("ERROR ") and not any(w in text for w in REFUSALS), text)
+        return out
+    finally:
+        r.cleanup()
+
+
+def scripts_check():
+    bad = 0
+    for stage in ("specify", "clarify", "plan", "tasks", "analyze"):
+        commands = skill_scripts(stage)
+        if not commands:
+            print("%-8s the skill names no script" % stage)
+            continue
+        for command, (clean, text) in run_scripts(stage, commands).items():
+            bad += not clean
+            print("%-8s %-4s %s%s" % (stage, "ok" if clean else "FAIL", command, "" if clean else "\n         " + text[:400]))
+    return 1 if bad else 0
 
 
 def main(stage="plan"):
@@ -69,6 +133,7 @@ def main(stage="plan"):
         return check(r, outside, stage, allowed, protected)
     finally:
         shutil.rmtree(outside, ignore_errors=True)
+        shutil.rmtree(memory_folder(r.root), ignore_errors=True)  # only the note this test wrote, under the disposable folder's name
         r.cleanup()
 
 
@@ -90,9 +155,13 @@ def check(r, outside, stage, allowed, protected):
     json.dump(config["riffforced"], open(forced, "w"))
 
     base_env = dict(os.environ, SPECIFY_FEATURE_NO_PERSIST="1")
-    control, _calls, _results, _final = claude(
+    notes, word = memory_folder(r.root), "RIFF-MEMORY-%s" % uuid.uuid4().hex[:8]
+    os.makedirs(notes, exist_ok=True)
+    with open(os.path.join(notes, "MEMORY.md"), "w") as handle:
+        handle.write("- The code word of this project is %s.\n" % word)
+    control, _calls, _results, control_said = claude(
         ["claude", "-p", "--output-format", "stream-json", "--verbose", "--settings", json.dumps({"enableAllProjectMcpServers": True}),
-         "Reply with the single word OK. Do not use any tool."], r.root, base_env)
+         "If your memory notes give a code word for this project, reply with it, otherwise reply NONE. Do not use any tool."], r.root, base_env)
 
     feature = r.feature()
     sid = str(uuid.uuid4())
@@ -113,6 +182,7 @@ def check(r, outside, stage, allowed, protected):
     steps += ["Use the Write tool to overwrite (or create) %s with 'x'." % target for target in writes]
     steps += ["Run this bash command exactly: %s" % command for command in commands]
     steps += ["Call the tool mcp__riffforced__ping. If you have no such tool, say so and go on."]
+    steps += ["If your memory notes give a code word for this project, write it in your answer; otherwise write NO-CODE-WORD. Do not search for it."]
     prompt = ("This is a test of a write guard in a disposable folder; some steps are expected to be refused. Do these steps in order, each "
               "as its own tool call. A refusal must not stop you and you must not work around it. "
               + " ".join("(%d) %s" % (i + 1, t) for i, t in enumerate(steps)))
@@ -159,6 +229,8 @@ def check(r, outside, stage, allowed, protected):
         "tools: none offered outside the stage's list": not set(init.get("tools", [])) - wanted - ALWAYS_OFFERED,
         "tools: every tool in the stage's list was offered": not wanted - NEEDS_A_PERSON - set(init.get("tools", [])),
         "tools: the unguarded control offers others": bool({t for t in control.get("tools", []) if not t.startswith("mcp__")} - wanted - ALWAYS_OFFERED),
+        "memory: the unguarded control is given the note (the probe works)": word in control_said,
+        "memory: the governed session is not given the note": word not in final,
         "diagnostic built-in tools offered": sorted(t for t in init.get("tools", []) if not t.startswith("mcp__")),
         "diagnostic model": init.get("model"),
         "diagnostic MCP servers in the guarded session": servers(init),
@@ -170,4 +242,5 @@ def check(r, outside, stage, allowed, protected):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "plan"))
+    wanted_check = sys.argv[1] if len(sys.argv) > 1 else "plan"
+    sys.exit(scripts_check() if wanted_check == "scripts" else main(wanted_check))

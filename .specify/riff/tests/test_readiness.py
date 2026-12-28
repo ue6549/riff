@@ -175,15 +175,15 @@ class Screen(Base):
         text = self.write(("## Success Criteria", deferral() + "## Success Criteria"), od_status="ACCEPTED-DEFERRAL")
         self.assertEqual(assumptions.deferral_lines(text), ["POSTPONED. Approving the specification accepts that these stay unanswered:",
                                                             "    OD-001: Which default? [accepted by maintainer, 2026-12-27]"])
-        self.assertEqual(assumptions.for_gate(self.f, "g1").split("\n")[:2], ["READ %s before you approve." % SPEC,
+        self.assertEqual(assumptions.for_gate(self.f, "g1").split("\n")[1:3], ["READ %s before you approve." % SPEC,
                                                                               "POSTPONED. Approving the specification accepts that these stay unanswered:"])
 
-    def test_the_whole_screen_has_the_decided_conflicts_and_the_points_to_look_at(self):
+    def test_the_whole_screen_has_the_decided_conflicts_and_what_needs_attention_first(self):
         self.write(("none found", CONFLICT % ("2026-12-28, Dana: keep the rule", "DECIDED")),
-                   ("## Success Criteria", "## Points to look at\n\n- The advice is weak.\n\n## Success Criteria"))
+                   ("## Needs your attention\n\nNone", "## Needs your attention\n\n- The advice is weak."))
         said = assumptions.for_gate(self.f, "g1")
         self.assertIn("    CON-001: A default is added\n      Chosen: 2026-12-28, Dana: keep the rule", said)
-        self.assertIn("LOOK AT THESE before you approve:\n    - The advice is weak.", said)
+        self.assertTrue(said.startswith("NEEDS YOUR ATTENTION:\n    - The advice is weak.\nREAD "), said)
 
     def test_nothing_postponed_adds_nothing_and_document_text_cannot_redraw_the_screen(self):
         self.assertEqual(assumptions.deferral_lines(self.write()), [])
@@ -201,7 +201,7 @@ class Form(unittest.TestCase):
 
     def test_part_1_holds_what_is_approved_and_keeps_the_headings_the_script_reads(self):
         first, second = self.text.split("\n## Part 2")
-        for title in ("### Summary", "#### Assumptions", "#### Accepted Risks and Deferrals", "#### Contract Conflicts", "#### Points to look at",
+        for title in ("### Summary", "#### Assumptions", "#### Accepted Risks and Deferrals", "#### Contract Conflicts", "### Needs your attention",
                       "### Scope", "### User Story 1", "#### Functional Requirements", "#### Key Entities", "### Success Criteria", "### G1 Record"):
             self.assertIn("\n" + title, first)
         for title in ("### Acceptance Checks", "### Edge Cases", "### Open Decisions", "### Current Behavior", "### Requirements Readiness Assessment",
@@ -235,7 +235,8 @@ class Form(unittest.TestCase):
             r.write(SPEC, spec_text)
             report = validate.validate_g1(f, strict=True)[0]
             self.assertTrue(report.ok, report.errors)
-            self.assertEqual(assumptions.for_gate(f, "g1"), "READ %s before you approve.\nAssumptions and agent suggestions waiting for confirmation: none." % SPEC)
+            self.assertEqual(assumptions.for_gate(f, "g1"), "Needs your attention: nothing is listed.\nREAD %s before you approve.\n"
+                             "Assumptions and agent suggestions waiting for confirmation: none." % SPEC)
         finally:
             r.cleanup()
 
@@ -264,10 +265,10 @@ class Start(unittest.TestCase):
         finally:
             r.cleanup()
 
-    def test_clarify_gets_longer_than_the_other_stages_and_the_setting_replaces_both(self):
+    def test_clarify_and_plan_get_longer_than_the_other_stages_and_the_setting_replaces_all(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("RIFF_SESSION_TIMEOUT", None)
-            self.assertEqual([launch.session_limit(s) for s in ("specify", "clarify", "plan")], [3300, 14400, 3300])
+            self.assertEqual([launch.session_limit(s) for s in ("specify", "clarify", "plan", "tasks")], [3300, 14400, 14400, 3300])
             os.environ["RIFF_SESSION_TIMEOUT"] = "60"
             self.assertEqual(launch.session_limit("clarify"), 60)
 

@@ -185,7 +185,8 @@ def check_errors(feature, stage):
     """What the checks cannot accept in this stage's document: records it cannot read, and, once the document says it is ready, anything
     that would stop its approval. Open items in a document that says it is not ready are normal work, not an error."""
     name = DOC_OF_STAGE[stage]
-    if not os.path.isfile(feature.path(name)) or (name == "spec.md" and docs.is_untouched_spec(docs.read_text(feature.path(name)))):
+    untouched = {"spec.md": docs.is_untouched_spec, "plan.md": docs.is_untouched_plan}.get(name)
+    if not os.path.isfile(feature.path(name)) or (untouched and untouched(docs.read_text(feature.path(name)))):
         return []
 
     def check(strict):
@@ -278,6 +279,13 @@ def _documents(root, feature):
     return {rel: approval.blob(root, rel) for rel in approval.list_files(root, feature)}
 
 
+def make_plan_form(root, feature):
+    """Create plan.md from the form before the session, with Spec Kit's own script, outside the sandbox. Inside the sandbox the script's
+    `mktemp` is refused on macOS; with plan.md there, the script the skill runs has nothing to copy."""
+    if not os.path.isfile(feature.path("plan.md")):
+        _run_script(root, SCRIPTS[2], ["--json"], {"SPECIFY_FEATURE_DIRECTORY": feature.rel})
+
+
 def run_sessions(root, feature, stage, run_id, description="", revise=False):
     """One session, then another for as long as the developer asks. Each session is told what is wrong or unfinished right now.
     Stops when nothing is left, when the developer pauses, or when the same problem comes back with no document changed."""
@@ -290,6 +298,8 @@ def run_sessions(root, feature, stage, run_id, description="", revise=False):
     note = ""
     if stage == "clarify" and route_g1(root, feature, revise)["reasons"] == [NOT_REVIEWED]:
         note = "Clarify runs because %s." % NOT_REVIEWED
+    if stage == "plan":
+        make_plan_form(root, feature)
     while True:
         launch.launch(root, stage, feature, run_id, description, findings, problems=problems, note=note)
         note = ""
@@ -470,7 +480,7 @@ def route_g2(root, feature, revise=False):
     text = docs.read_text(feature.path("plan.md")) if os.path.isfile(feature.path("plan.md")) else ""
     if revise:
         reasons.append("the developer asked to revise the plan")
-    if not text.strip():
+    if docs.is_untouched_plan(text):
         reasons.append("there is no plan yet")
     else:
         _report, info = validate.validate_g2(feature)

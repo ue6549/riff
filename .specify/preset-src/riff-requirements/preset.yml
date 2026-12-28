@@ -3,7 +3,7 @@ schema_version: "1.0"
 preset:
   id: "riff-requirements"
   name: "Riff Requirements Engineering"
-  version: "0.8.1"
+  version: "0.9.0"
   description: "Riff speckit.specify and speckit.clarify (both replace the upstream text): requirements-readiness rubric, evidence labels, G1 requirements checklist."
   author: "Riff maintainers"
   repository: "https://example.invalid/riff-local-preset"

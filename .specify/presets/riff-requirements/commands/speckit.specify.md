@@ -51,7 +51,7 @@ Given that feature description, do this:
 
 4. Write the specification to `spec.md` using the template structure, replacing placeholders with concrete details derived from the feature description while preserving section order and headings. Follow the form's comments.
    - **Part 1 is what the developer approves and what Plan must follow.** Keep it short and plain. **Say everything once:** Part 2 adds detail and never restates Part 1.
-   - Anything the developer should know before approving goes into Part 1 (*Points to look at*), not only into the chat.
+   - What the developer must look at before approving goes into *Needs your attention*.
    - Keep what the provider wants, approved contracts, facts from sources, and your suggestions visibly apart (rubric section 3).
    - Record a clash with an existing rule in *Contract Conflicts* (rubric section 6).
    - DO NOT create any checklists that are embedded in the spec.
@@ -71,7 +71,7 @@ Report to the user:
 - the feature directory and the path of `spec.md`
 - the unticked checklist items
 - the Open Decisions, ranked by impact (do not invent answers)
-- the assumptions and the points to look at
+- the assumptions, and what is under *Needs your attention*
 - the contract conflicts and the status of each rule
 - what you could not check
 - what you fixed when you checked

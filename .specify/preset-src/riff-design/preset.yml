@@ -3,7 +3,7 @@ schema_version: "1.0"
 preset:
   id: "riff-design"
   name: "Riff Design and Verification Planning"
-  version: "0.5.0"
+  version: "0.6.0"
   description: "Riff speckit.plan (replaces the upstream text): source-grounded investigation, design rules, requirements feedback, the G2 Record, research.md and the test-plan.md verification plan. Prerequisites and approval are enforced by the riff-g2 workflow, not by this skill."
   author: "Riff maintainers"
   repository: "https://example.invalid/riff-local-preset"

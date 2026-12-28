@@ -21,7 +21,7 @@ from . import questions, scope
 from .common import Fail, Feature, git_path, notify
 
 DEFAULT_TIMEOUT = 3300  # seconds; the workflow step timeout must be larger so this watchdog fires first
-STAGE_TIMEOUT = {"clarify": 4 * 3600}  # a person answers questions and thinks inside this session; the step allows 6 hours
+STAGE_TIMEOUT = {"clarify": 4 * 3600, "plan": 4 * 3600}  # a person answers questions and thinks inside these sessions; their steps allow 6 hours
 NAMESPACE = uuid.UUID("6f0b8d52-7f0e-4a73-9f58-0a6c2f5a1d11")
 SETTINGS_FLAGS = ("disableAllHooks", "allowManagedHooksOnly")
 # Claude Code's names for the general tool names in policy.json. Another agent translates the same names to its own.
@@ -67,6 +67,36 @@ def reviewed(root, feature_id):
     return any(e.get("stage") == "clarify" and ended_normally(e) and e.get("started_at", 0) > written for e in mine)
 
 
+def stopped_sessions(root, feature_id, stages=None):
+    """Sessions of this feature (of these stages) that did not end normally, oldest first: what was said only in their chat may be lost."""
+    mine = [e for e in iter_evidence(root) if e.get("feature") == feature_id and (stages is None or e.get("stage") in stages)]
+    return sorted((e for e in mine if not ended_normally(e)), key=lambda e: e.get("started_at", 0))
+
+
+def why_stopped(ev):
+    if ev.get("status") != "ended":
+        return "no end was recorded"
+    if ev.get("termination") == "timeout":
+        return "it reached its time limit"
+    if ev.get("termination") != "exited":
+        return "the terminal or the workflow was closed"
+    return "the agent ended with error code %s" % ev.get("exit_code")
+
+
+def when(ev):
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(ev.get("started_at", 0)))
+
+
+def stopped_note(root, feature_id):
+    """For the next session's opening message: the session just before it was stopped. Empty when it ended normally."""
+    mine = sorted((e for e in iter_evidence(root) if e.get("feature") == feature_id), key=lambda e: e.get("started_at", 0))
+    if not mine or ended_normally(mine[-1]):
+        return ""
+    last = mine[-1]
+    return ("The session before this one (%s, started %s) was stopped: %s. Before anything else, look in the documents for questions that "
+            "are still open and doubts written there, and raise them with me." % (last.get("stage"), when(last), why_stopped(last)))
+
+
 def hook_command(root):
     return "env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=%s %s -B -m riffsdd hook" % (shell_quote(os.path.join(root, ".specify", "riff")), shell_quote(sys.executable))
 
@@ -80,14 +110,15 @@ def build_settings(root, stage, feature, policy):
     1. Native sandbox: denyWrite for every repository path the stage may not write (Bash and every subprocess; no command parsing).
     2. A small hook for the Write/Edit tools: the allowlist that native rules cannot express (see hook.py).
     3. Switches for what `--tools` in guard_args does not reach, or says twice: no claude.ai connectors, no artifact publishing, no built-in
-       `easel` plugin, no advisor model."""
+       `easel` plugin, no advisor model.
+    4. No auto memory: what Claude Code remembers from earlier sessions is not part of the repository, and a session uses only the repository."""
     sp = pol.StagePolicy(policy, stage, feature.rel)
     return {"hooks": {"PreToolUse": [{"matcher": "Write|Edit|MultiEdit|NotebookEdit",
                                        "hooks": [{"type": "command", "command": hook_command(root)}]}]},
             "disableClaudeAiConnectors": True,
             "enableArtifact": False,
             "enabledPlugins": {"cc-plugin-easel@builtin": False},
-            "env": {"CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1"},
+            "env": {"CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"},
             "sandbox": {"enabled": True, "allowUnsandboxedCommands": False, "filesystem": {"denyWrite": sp.sandbox_deny_paths(root)}}}
 
 
@@ -230,13 +261,22 @@ WRITING_RULE = ("WRITING. Write for a smart reader who is new to this work and w
                 "message with a list of every ID you mentioned and its one-line meaning. Never ask me about an ID without explaining it.")
 
 
+ATTENTION_RULE = ("NOTHING STAYS ONLY IN THE CHAT. A session can be stopped at any moment, and the next one knows only the files. Before you ask me a "
+                  "question, write it in your document as open. When you change your mind about a decision, write that in the document before you tell "
+                  "or ask me. If a script or command that the step needs fails, never work around it silently: tell me, and write what failed and what "
+                  "you did instead under `Needs your attention`.\n"
+                  "`Needs your attention` is at the top of your document (the plan's list also covers the test plan). It holds only what could change my "
+                  "decision, and what went wrong in this session, such as a failed script or a check that could not run. Most important first. For each: "
+                  "what it is, why it matters, what I can do. Do not repeat a decision I already made. Write `None` if there is nothing.")
+
+
 def system_prompt(stage, feature, sid, run_id):
     return ("RIFF GOVERNED SESSION. Stage: %s. Feature: %s (directory %s). Session id: %s. Workflow run: %s.\n"
             "A deterministic workflow started this session. It owns progression and human approval; you never approve a gate and never create tags or commits. "
             "Write only the files the stage permits; runtime permissions deny other writes, and a denial is final (do not look for another way). "
             "Do not edit approval records, workflow state, skills, templates, scripts or product source. Do not run git commands that change state. "
-            "%s\n%s\n\n%s"
-            % (stage, feature.id, feature.rel, sid, run_id, APPROVAL_RULE, STAGE_PERSONA[stage], WRITING_RULE)
+            "%s\n%s\n\n%s\n\n%s"
+            % (stage, feature.id, feature.rel, sid, run_id, APPROVAL_RULE, STAGE_PERSONA[stage], ATTENTION_RULE, WRITING_RULE)
             + ("\n\n" + questions.prompt_text() if stage in questions.STAGES else ""))
 
 
@@ -250,8 +290,9 @@ FEEDBACK_INTRO = {
 PROBLEM_INTRO = "The workflow's script checks found this wrong or unfinished in the documents. Fix exactly this, then say so:"
 
 
-def initial_prompt(stage, feature, description, feedback_text, problems=()):
-    extra = ("\n\n" + FEEDBACK_INTRO[stage] + "\n" + feedback_text) if feedback_text and stage in FEEDBACK_INTRO else ""
+def initial_prompt(stage, feature, description, feedback_text, problems=(), stopped=""):
+    extra = ("\n\n" + stopped) if stopped else ""
+    extra += ("\n\n" + FEEDBACK_INTRO[stage] + "\n" + feedback_text) if feedback_text and stage in FEEDBACK_INTRO else ""
     if problems:
         extra += "\n\n" + PROBLEM_INTRO + "\n" + "\n".join("- " + p for p in problems[:12])
     if stage == "specify":
@@ -278,11 +319,11 @@ def guard_args(exe, settings_path, root, stage, feature, policy):
             "--strict-mcp-config", "--disallowedTools=" + ",".join(denied)]
 
 
-def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems=()):
+def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems=(), stopped=""):
     """The complete command for one governed session."""
     return guard_args(exe, settings_path, root, stage, feature, policy) + [
         "--session-id", sid, "--name", "riff-%s-%s" % (stage, feature.id), "--append-system-prompt", system_prompt(stage, feature, sid, run_id),
-        initial_prompt(stage, feature, description, feedback_text, problems)]
+        initial_prompt(stage, feature, description, feedback_text, problems, stopped)]
 
 
 def session_limit(stage, timeout=None):
@@ -312,13 +353,14 @@ def launch(root, stage, feature, run_id, description="", feedback_text="", timeo
         json.dump(settings, handle, indent=1)
     selftest_hook(root, settings, stage, feature, sid)
     before = scope.snapshot(root)
+    stopped = stopped_note(root, feature.id)  # read before this session's own record exists
     limit = session_limit(stage, timeout)
     evidence = {"session": sid, "run_id": run_id, "stage": stage, "attempt": attempt, "feature": feature.id, "started_at": time.time(),
                 "status": "started", "timeout": limit, "before": before, "branch": current_branch(root)}
     scope.save(root, sid, evidence)
     env = dict(os.environ, RIFF_ROOT=root, RIFF_STAGE=stage, RIFF_FEATURE=feature.id, RIFF_SESSION=sid, RIFF_RUN_ID=run_id,
                SPECIFY_FEATURE_DIRECTORY=feature.rel, SPECIFY_FEATURE_NO_PERSIST="1")
-    args = session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems)
+    args = session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems, stopped)
     state = {"reason": None}
     tty = open(tty_path, "w")
     if note:

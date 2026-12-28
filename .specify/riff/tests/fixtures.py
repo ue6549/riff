@@ -27,6 +27,10 @@ def spec(ready=True, od_status="ANSWERED", extra_fr="", marker=False, approval_l
 
 **Feature Branch**: `001-cache-count`
 
+## Needs your attention
+
+None
+
 ## Problem and Intent
 
 Diagnostics code cannot read how many items a section caches.
@@ -109,6 +113,10 @@ def plan(outcome="READY FOR G2 REVIEW", rf=None, hd=None, blockers="none", extra
         rf_text = "\n".join("### %s: Empty section behavior\n- **Status**: %s\n- **Affects**: FR-002\n- **Finding**: unclear\n- **Question or decision needed**: what does an empty section return?" % (i, s) for i, s in rf)
     hd_rows = "".join("| %s | Which lock? | a / b | latency | %s |\n" % (i, s) for i, s in (hd or []))
     return """# Implementation Plan: Cached item count
+
+## Needs your attention
+
+None
 
 ## Summary
 
@@ -200,6 +208,10 @@ def tasks(outcome="READY FOR ANALYSIS", tf=None, blockers="none", items=2, extra
     lines = "\n".join("- [ ] T%03d [US1] Do step %d in packages/lib/src/a.ts\n  - Outcome: step %d done\n  - Covers: FR-001, AC-001 | Design: D-01 | Test-plan: TP-001" % (i + 1, i + 1, i + 1) for i in range(items))
     return """# Tasks: Cached item count
 
+## Needs your attention
+
+None
+
 ## Phase 1: Implementation
 
 %s
@@ -222,6 +234,10 @@ def analysis(outcome="READY FOR G3 REVIEW", af=None, blockers="none", extra=""):
     if af:
         af_text = "\n".join("### %s: Something to fix\n- **Status**: %s\n- **Severity**: %s\n- **Responsible stage**: %s\n- **Affects**: plan.md D-01\n- **Finding**: wrong\n- **Evidence**: src/a.ts:1\n- **Question or decision needed**: fix it" % t for t in af)
     return """# Analysis: Cached item count
+
+## Needs your attention
+
+None
 
 ## What was examined
 

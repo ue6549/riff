@@ -91,12 +91,12 @@ class Policy(unittest.TestCase):
             with self.assertRaises(Fail, msg=repr(tools)):
                 launch.claude_tools(bad, "tasks")
 
-    def test_session_settings_turn_off_artifacts_easel_and_the_advisor(self):
+    def test_session_settings_turn_off_artifacts_easel_the_advisor_and_memory(self):
         for stage in self.p["stages"]:
             settings = launch.build_settings(self.r.root, stage, self.r.feature(), self.p)
             self.assertIs(settings.get("enableArtifact"), False, stage)
             self.assertEqual(settings.get("enabledPlugins"), {"cc-plugin-easel@builtin": False}, stage)
-            self.assertEqual(settings.get("env"), {"CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1"}, stage)
+            self.assertEqual(settings.get("env"), {"CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}, stage)
 
     def test_session_settings_turn_off_claude_ai_connectors(self):
         for stage in self.p["stages"]:

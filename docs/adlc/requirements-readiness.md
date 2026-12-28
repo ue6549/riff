@@ -110,7 +110,7 @@ How to ask questions is part of the Clarify skill (`speckit.clarify`).
 - **Never assume how the existing code works.** Check it in the code, or ask.
 - **What happens when an input is missing is never a small detail:** ask, unless the provider or an approved source already says.
 
-Every assumption, and every `REC` the spec relies on, is one line in *Assumptions* with an ID, the reason and "If false". One the provider has not confirmed stays `UNCONFIRMED`, and the G1 approval screen shows it.
+Every assumption, and every `REC` the spec relies on, is one line in *Assumptions* with an ID, the reason, "If false" and the requirement it affects. **An assumption is never the only place that says what Riff must do:** that is written in a requirement. One the provider has not confirmed stays `UNCONFIRMED`, and the G1 approval screen shows it.
 
 **Rationale quality.** A rationale for an exception, a deferral, a scope cut or an API/behavior choice must say what consumer need, risk or trade-off it serves. A bare preference or convenience ("because I want to test it", "just to try", "for now") is recorded verbatim as stated but is not a sufficient justification for production API or behavior. Do not reject it and do not decide for the developer. Ask one follow-up: what need or risk does this serve, and would a narrower form serve it (a test-only or debug-only seam, an opt-in, a deferral with owner and acceptor)? Until a sufficient rationale or a narrower form is recorded, the item stays `OPEN` (rationale insufficient); a purely personal-test reason may justify a test-only or debug-only scope, not a public default.
 
@@ -138,7 +138,7 @@ Every assumption, and every `REC` the spec relies on, is one line in *Assumption
 | Intent | observed problem and requested behavior are separate · affected actors are named · every FR has actor, trigger and outcome · every FR traces to a `PROVIDER` or `APPROVED` source · no two requirements state the same behavior · no requirement or success criterion says how to build it |
 | Stories and acceptance | user stories cover the main uses · every FR and NFR has at least one AC · every AC has an observable result and a named way to check it |
 | Scope | in and out of scope are explicit · each exclusion is recorded as a provider decision · each exclusion that meets one of the four cases (section 1) is postponed or recorded as a conflict · platform scope is explicit (iOS only) |
-| Assumptions | each assumption has a reason and "If false" · each says who confirmed it or who must · none is a point that must be asked (section 4) · none says how existing code works |
+| Assumptions | each assumption has a reason and "If false" · each says who confirmed it or who must · none is a point that must be asked (section 4) · none says how existing code works · none is the only place that says what Riff must do |
 | Questions | each promise of an affected module that the feature depends on, keeps or changes is covered by a requirement or an Open Decision · each input, result and stored thing in the request was taken through the 11 areas · no claim about existing behavior rests only on a name, declaration or comment |
 | Contracts | every conflict with an existing contract or constraint is recorded (section 6) · each conflict has a resolution the developer chose, with a sufficient reason · no obligation is recorded as a conflict |
 

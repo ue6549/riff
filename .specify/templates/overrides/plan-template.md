@@ -12,6 +12,12 @@
 
 ## Part 1: read and approve this
 
+### Needs your attention
+
+<!-- One list for the plan and the test plan. -->
+
+- [What it is]. Why it matters: [...]. You can: [...].
+
 ### Summary
 
 [What will change and how, in a few plain sentences, naming the requirements. Explain technical words.]
@@ -32,7 +38,9 @@
 
 ### Assumptions Relied On
 
-<!-- Status: Verified | Challenged | Unverified. Verified counts only when the evidence column says what proves it: a research row E-nn,
+<!-- Only what the code, a test or official documentation must prove. Do not repeat a spec assumption that is the developer's decision; if it rests
+     on a fact about the code, list that fact.
+     Status: Verified | Challenged | Unverified. Verified counts only when the evidence column says what proves it: a research row E-nn,
      `file:lines @ sha`, a test file or an ADR. A research row counts only if it rests on code that was read, a test that ran, an approved
      decision (for what was decided) or official platform documentation. A knowledge base entry alone proves nothing. -->
 

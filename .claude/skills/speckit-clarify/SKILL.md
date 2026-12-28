@@ -8,7 +8,7 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: github-spec-kit
   source: preset:riff-requirements
-  version: 0.8.1
+  version: 0.9.0
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -110,7 +110,7 @@ Execution steps:
 8. **Integration after EACH accepted answer** (incremental update).
 
    First check the answer:
-   - Compare it with earlier answers, FR/NFR/AC, Scope, readiness rows and existing contracts. **If it contradicts an earlier answer, show both statements, ask which holds, and do not save it until the developer says** (not a new question).
+   - Compare it with earlier answers, FR/NFR/AC, Scope, readiness rows and existing contracts. **If it contradicts an earlier answer, keep the decision `OPEN`, write both statements in it, show them and ask which holds. Do not record either as the answer until the developer says** (not a new question).
    - If it clashes with an existing rule, follow rubric section 6: first decide whether it is a contradiction or only extra work (an obligation is a planning note). Judge the reason (rubric section 4): a bare preference is recorded as stated, and you ask one follow-up before marking `DECIDED`.
    - **Check conflicts and extra work again**: the answer may change the outcome of every `Obligation:` note and `CON` row. An obligation the changed requirement can no longer satisfy becomes a conflict. A conflict the requirement no longer causes becomes `WITHDRAWN`: keep the row, write in its choice column what changed and which answer changed it, and make sure no current text still says the requirement breaks the rule. Later text may cite only active conflicts.
 
@@ -144,7 +144,7 @@ Execution steps:
     - Correct references that changed (renamed, removed or superseded IDs, with the reason in the spec).
     - **Remove an item only when its condition no longer exists**, never because you cannot tick it. Add one only for a new condition. Keep the CHK ids of the others.
     - Look for repeats: state each FR and NFR as trigger and outcome, compare every pair (not only the ones an item cites or the ones you edited), merge pairs with the same trigger and outcome and log the merge in Clarifications. An edge case that a check already covers is not written again.
-    - Put anything the developer should know before approving into *Points to look at*, not only into the chat.
+    - Bring *Needs your attention* up to date with what the answers changed.
     - Set the header line to `**Assessed**: <date> by speckit-clarify (session <n>)`.
     - Update the spec's G1 Record: readiness result (`NOT READY` while any Open Decision or conflict is `OPEN`), open blockers, what awaits confirmation at G1.
 
@@ -152,7 +152,7 @@ Execution steps:
 
 - Number of questions asked and answered.
 - Path to the updated spec and the sections you changed.
-- The points to look at, and the assumptions still unconfirmed.
+- What is under *Needs your attention*, and the assumptions still unconfirmed.
 - Checklist: items now passing, items now failing and items still unticked. **Every item you removed, with the reason.**
 - What blocks G1: open decisions (most important first), open conflicts and unticked items. Say which open points you did not ask about.
 - What waits for the developer's confirmation at G1.

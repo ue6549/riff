@@ -120,6 +120,12 @@ def is_untouched_spec(text):
             and not re.search(r"\*\*Readiness result\*\*\s*:\s*(READY FOR G1 REVIEW|NOT READY)", body))
 
 
+def is_untouched_plan(text):
+    """True for a plan.md nobody has written in yet: the workflow makes it from the form before the Plan session starts."""
+    body = clean(text)
+    return (not text.strip()) or ("# Implementation Plan: [FEATURE]" in body and not re.search(r"\*\*Readiness result\*\*\s*:\s*(BLOCKED|DRAFT|READY)", body))
+
+
 def record_field(text, name):
     """Values of `- **name**: value` lines anywhere in the document (a list, so a duplicate is visible)."""
     return record_fields(clean(text)).get(name, [])

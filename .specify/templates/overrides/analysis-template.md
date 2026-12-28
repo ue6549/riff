@@ -10,6 +10,10 @@
   Labels as in docs/adlc/requirements-readiness.md section 3 (SRC only for executable code with `file:lines @ sha`). Facts, assumptions and recommendations stay separate.
 -->
 
+## Needs your attention
+
+- [What it is]. Why it matters: [...]. You can: [...].
+
 ## What was examined
 
 [One short paragraph per area: requirements, source-grounded assumptions and execution paths, design, verification, tasks. Say what you read in the source and what you did not.]

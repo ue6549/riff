@@ -23,6 +23,10 @@
 
 <!-- Aim for one or two pages for a small feature. -->
 
+### Needs your attention
+
+- [What it is]. Why it matters: [...]. You can: [...].
+
 ### Summary
 
 **Observed problem** *(what happens today, in plain words; cite how it was observed, or "not reproduced")*: [...]
@@ -31,13 +35,13 @@
 
 ### What you must confirm
 
-<!-- Everything the developer accepts by approving. The G1 screen lists it. If something needs their attention before approval, it is written
-     here, not only said in the chat. -->
+<!-- Everything the developer accepts by approving. The G1 screen lists it. -->
 
 #### Assumptions
 
 <!-- One line for every assumption, and every suggestion of yours, that the spec relies on (rubric section 4 says what may be assumed).
-     `- A-001 (`ASSUMED` or `REC`): <text>. Why: <reason>. If false: <what goes wrong>. Confirmed by <name>, <YYYY-MM-DD> | UNCONFIRMED: <who must confirm>` -->
+     Everything Riff must do is written in a requirement, also when it began as an assumption; the line names that requirement.
+     `- A-001 (`ASSUMED` or `REC`): <what was assumed> (FR-nnn). Why: <reason>. If false: <what goes wrong>. Confirmed by <name>, <YYYY-MM-DD> | UNCONFIRMED: <who must confirm>` -->
 
 - [assumption]
 
@@ -58,12 +62,6 @@
 | ID | New requirement | Existing rule (ID, authority) | Conflict (one line, plain language) | Options | Developer's choice and rationale (PROVIDER) | Status | KB / ADR update needed |
 |---|---|---|---|---|---|---|---|
 
-#### Points to look at
-
-<!-- Anything else the developer should know before approving, such as advice that is weak in one case. One bullet each, or `None`. -->
-
-- [point]
-
 ### Scope
 
 - **In scope**: [...]
@@ -83,13 +81,15 @@
 
 <!-- A requirement with an open question carries the mark on its own line, with the Open Decision's ID: `[NEEDS CLARIFICATION: question, OD-001]`.
      End each requirement with where it came from: the Open Decision's ID, `request`, or an approved decision's ID. Do not repeat its label,
-     date or name. -->
+     date or name. Under each requirement, one short, real example. The full checks are in Part 2. -->
 
 - **FR-001**: [Actor] MUST [observable behavior]. *(OD-nnn)*
+  Example: [one real case: what is called or done, and what happens]
 
 #### Non-Functional Requirements
 
 - **NFR-001**: [measurable speed, memory, threading or diagnostics requirement]
+  Example: [one real case]
 
 #### Key Entities (key terms)
 

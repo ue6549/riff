@@ -126,7 +126,7 @@ class Screen(Base):
                   hd=[("HD-01", "DECIDED (2026-12-28, Dana: one mutex)"), ("HD-02", "WITHDRAWN (not needed)")])
         said = assumptions.for_gate(self.f, "g2")
         self.assertEqual(said.split("\n"), [
-            "READ %s before you approve." % PLAN, "READ specs/001-cache-count/test-plan.md before you approve.",
+            "Needs your attention: nothing is listed.", "READ %s before you approve." % PLAN, "READ specs/001-cache-count/test-plan.md before you approve.",
             "DECISIONS RECORDED AS MADE BY A PERSON. Check that each one is yours:", "    HD-01: Which lock? -> DECIDED (2026-12-28, Dana: one mutex)",
             "NOT PROVEN. Approving the plan accepts these:", "    A-002: One registry exists [marked Verified, but nothing is written that proves it]",
             "      checked"])
@@ -175,7 +175,7 @@ class Forms(unittest.TestCase):
         first, second = form("spec-template.md").lower().split("\n## part 2")
         said = re.search(r"`FEATURE_SPEC`\. \*\*Part 1 is the binding text\*\*: (.*?)\. \*\*Part 2 is the record\*\* behind it: (.*?)\. Read both", self.skill)
         names = {"summary": "### summary", "assumptions": "#### assumptions", "postponed decisions": "#### accepted risks and deferrals",
-                 "contract conflicts": "#### contract conflicts", "points to look at": "#### points to look at", "scope": "### scope",
+                 "contract conflicts": "#### contract conflicts", "needs attention": "### needs your attention", "scope": "### scope",
                  "user stories": "### user story", "requirements": "### requirements", "key terms": "#### key entities (key terms)",
                  "success criteria": "### success criteria", "g1 record": "### g1 record", "acceptance checks": "### acceptance checks",
                  "edge cases": "### edge cases", "open decisions": "### open decisions", "current behavior": "### current behavior",

@@ -25,19 +25,19 @@ This session runs inside the `riff-g2` workflow, which has already checked that 
 
 ## Outline
 
-1. **Setup**: run `{SCRIPT}` from the repository root and parse the JSON for `FEATURE_SPEC`, `IMPL_PLAN`, `FEATURE_DIR` and `BRANCH`. It creates `plan.md` from the form only when there is none.
+1. **Setup**: run `{SCRIPT}` from the repository root and parse the JSON for `FEATURE_SPEC`, `IMPL_PLAN`, `FEATURE_DIR` and `BRANCH`. The workflow has already made `plan.md` from the form if there was none, so you fill it in; the script leaves it as it is.
 
 2. **Read what already exists**: list `FEATURE_DIR`. If `plan.md`, `research.md`, `test-plan.md`, `data-model.md` or `contracts/` hold real content, read all of them first and treat them as the current state. Change only what new evidence, feedback or an instruction affects. Never recreate or overwrite a planning file from its form. (A `plan.md` still full of `[placeholders]` is a first run.)
 
 3. **If the opening message lists problems** found by the workflow's checks, fix exactly those first. Never invent a name, a date, an answer or evidence to satisfy a check.
 
 4. **Load context**, only what the task needs:
-   - `FEATURE_SPEC`. **Part 1 is the binding text**: summary, what the developer confirmed (assumptions `A-nnn`, postponed decisions, contract conflicts, points to look at), scope, user stories, requirements and key terms, success criteria, G1 Record. **Part 2 is the record** behind it: acceptance checks, edge cases, Open Decisions with the developer's own words, current behavior, readiness table, planning notes, answers to later stages. Read both. If they disagree, follow Part 1 and say so in your report; raise it as requirements feedback (step 10) only when you cannot tell what Part 1 asks.
+   - `FEATURE_SPEC`. **Part 1 is the binding text**: summary, what the developer confirmed (assumptions `A-nnn`, postponed decisions, contract conflicts), what needs attention, scope, user stories, requirements and key terms, success criteria, G1 Record. **Part 2 is the record** behind it: acceptance checks, edge cases, Open Decisions with the developer's own words, current behavior, readiness table, planning notes, answers to later stages. Read both. If they disagree, follow Part 1 and say so in your report; raise it as requirements feedback (step 10) only when you cannot tell what Part 1 asks.
    - `.specify/memory/constitution.md` and `docs/engineering/constraints.md`.
    - `docs/architecture/INDEX.md` and only the relevant knowledge base entries; the standards the loading matrix selects (`docs/engineering/conventions.md` section 5), listing the `CS-*` IDs that apply; the task's entry in `docs/BACKLOG.md` (read only).
    - `docs/adlc/requirements-readiness.md` section 3: the labels for claims, the order of sources, and why a knowledge base entry is never proof of what the code does.
 
-5. **Challenge the assumptions.** List every assumption of the spec and every technical assumption your design depends on in *Assumptions Relied On*: which object or resource is meant and how it is chosen, a default, who calls what, ownership, threading, whether a mechanism is used at all. Test each one against the code. On a second run, check again those the change affects; do not trust unchanged parts of an earlier draft.
+5. **Challenge the assumptions.** List in *Assumptions Relied On* what the code, a test or official documentation must prove: which object or resource is meant and how it is chosen, a default, who calls what, ownership, threading, whether a mechanism is used at all. Do not repeat a spec assumption that is the developer's decision; if it rests on a fact about the code, list that fact. Test each one against the code. On a second run, check again those the change affects; do not trust unchanged parts of an earlier draft.
 
 6. **Follow the real code path** before choosing an approach. For each area the change touches, find the entry points, the callers, the control and data flow, the state changes, and how instances or resources are created, selected, registered, filled, used and destroyed. Cover threading, cancellation, reentrancy, the boundaries crossed (TypeScript/React, JSI/Fabric, C++, Objective-C++, UIKit), build conditions and flags, and the existing tests. Follow references until the path is clear.
    - **Existence is not use.** A declaration, class, comment or registry entry does not show that a mechanism is used. Before the design reuses one, show that it is on the path the change takes.
@@ -74,7 +74,7 @@ This session runs inside the `riff-g2` workflow, which has already checked that 
 
     | What you found | What you do |
     |---|---|
-    | A requirement is missing, unclear, contradictory, untestable or clashes with a contract, or an approved assumption is false in a way only the provider can settle | Requirements Feedback (`RF-nn`) |
+    | A requirement is missing, unclear, contradictory, untestable or clashes with a contract; an approved assumption is false in a way only the provider can settle; or the code shows that a requirement, built as written, would give users wrong advice or a wrong result | Requirements Feedback (`RF-nn`), not only a risk |
     | Something the design needs is not yet established | Keep investigating; if you cannot settle it, the plan is a draft. Never park it |
     | A reserved choice, a broken rule, or a public API, default, architecture or thread-model choice that evidence cannot settle | Human Decision (`HD-nn`), status `OPEN` |
     | A technical choice inside the approved requirements, including a gap you can settle from the spec and the code | Decide it: a `PROPOSED` design decision |
@@ -87,7 +87,7 @@ This session runs inside the `riff-g2` workflow, which has already checked that 
 
     **Feedback from later stages** (`TF-nn` from Tasks, `AF-nn` from Analyze, listed in the opening message): settle each in your own files. Do not edit `tasks.md` or `analysis.md`; the stage that raised an entry closes it.
 
-11. **When the developer pushes back or adds an instruction**, check it against the evidence, the plan, the spec and approved contracts. If it holds, apply it. If it contradicts one of them, show both statements and ask which holds before you change the files. If you disagree, say why and keep your recommendation visible; the developer decides. A replaced decision stays in its table as `WITHDRAWN` with the reason, and gets a line in *Revision History*. Write what a person decided with their words, their name (`git config user.name`) and the date.
+11. **When the developer pushes back or adds an instruction**, check it against the evidence, the plan, the spec and approved contracts. If it holds, apply it. If it contradicts one of them, write the question with both statements as an `OPEN` Human Decision, then ask which holds; apply the answer after that. If you disagree, say why and keep your recommendation visible; the developer decides. A replaced decision stays in its table as `WITHDRAWN` with the reason, and gets a line in *Revision History*. Write what a person decided with their words, their name (`git config user.name`) and the date.
 
 12. **Result**: set the G2 Record *Readiness result* to exactly one, the first that fits, with the reasons:
     - `BLOCKED — REQUIREMENTS CLARIFICATION`: a `RF-nn` is `OPEN`.

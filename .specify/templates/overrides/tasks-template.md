@@ -20,6 +20,10 @@ in the test plan with owner.
 **Organization**: Grouped by user story for independent implementation and testing. Parallelize ONLY tasks that touch different files
 and share no state, interface or build step. Do not mark strongly coupled files [P].
 
+## Needs your attention
+
+- [What it is]. Why it matters: [...]. You can: [...].
+
 ## Format
 
 Checklist line (strict, as the core tasks command requires):
