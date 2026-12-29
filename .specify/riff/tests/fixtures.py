@@ -88,6 +88,11 @@ none found
 """ % (mark, extra_fr, READINESS_ROWS, od_status, state, passing, blockers, approval_line)
 
 
+def form(name):
+    """A form as it is in the repository."""
+    return read(os.path.join(REPO, ".specify", "templates", "overrides", name))
+
+
 def read(path):
     with open(path) as handle:
         return handle.read()
@@ -192,7 +197,7 @@ None relevant.
 |---|---|---|---|---|
 | none | | | | |
 
-## Execution Log
+## Baseline runs
 
 | Test ID | Command | SHA | Env | Result | Outcome |
 |---|---|---|---|---|---|
@@ -205,7 +210,7 @@ def tasks(outcome="READY FOR ANALYSIS", tf=None, blockers="none", items=2, extra
     tf_text = "None found"
     if tf:
         tf_text = "\n".join("### %s: Missing decision\n- **Status**: %s\n- **Responsible stage**: %s\n- **Affects**: FR-002\n- **Finding**: unclear\n- **Question or decision needed**: what now?" % t for t in tf)
-    lines = "\n".join("- [ ] T%03d [US1] Do step %d in packages/lib/src/a.ts\n  - Outcome: step %d done\n  - Covers: FR-001, AC-001 | Design: D-01 | Test-plan: TP-001" % (i + 1, i + 1, i + 1) for i in range(items))
+    lines = "\n".join("- [ ] T%03d [US1] Do step %d in packages/lib/src/a.ts\n  - Outcome: step %d done\n  - Covers: FR-001, FR-002, AC-001 | Design: D-01 | Test-plan: TP-001" % (i + 1, i + 1, i + 1) for i in range(items))
     return """# Tasks: Cached item count
 
 ## Needs your attention

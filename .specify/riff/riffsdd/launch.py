@@ -263,8 +263,9 @@ WRITING_RULE = ("WRITING. Write for a smart reader who is new to this work and w
 
 ATTENTION_RULE = ("NOTHING STAYS ONLY IN THE CHAT. A session can be stopped at any moment, and the next one knows only the files. Before you ask me a "
                   "question, write it in your document as open. When you change your mind about a decision, write that in the document before you tell "
-                  "or ask me. If a script or command that the step needs fails, never work around it silently: tell me, and write what failed and what "
-                  "you did instead under `Needs your attention`.\n"
+                  "or ask me. If a script that the step needs fails, never work around it silently: tell me, and write what failed and what you did "
+                  "instead under `Needs your attention`. Any other command that fails or is refused goes there only if it changed the result or left "
+                  "something unchecked; if you read the same file another way, do not list it.\n"
                   "`Needs your attention` is at the top of your document (the plan's list also covers the test plan). It holds only what could change my "
                   "decision, and what went wrong in this session, such as a failed script or a check that could not run. Most important first. For each: "
                   "what it is, why it matters, what I can do. Do not repeat a decision I already made. Write `None` if there is nothing.")
@@ -275,6 +276,7 @@ def system_prompt(stage, feature, sid, run_id):
             "A deterministic workflow started this session. It owns progression and human approval; you never approve a gate and never create tags or commits. "
             "Write only the files the stage permits; runtime permissions deny other writes, and a denial is final (do not look for another way). "
             "Do not edit approval records, workflow state, skills, templates, scripts or product source. Do not run git commands that change state. "
+            "Read files with your file-reading tool, not with shell commands such as sed. "
             "%s\n%s\n\n%s\n\n%s"
             % (stage, feature.id, feature.rel, sid, run_id, APPROVAL_RULE, STAGE_PERSONA[stage], ATTENTION_RULE, WRITING_RULE)
             + ("\n\n" + questions.prompt_text() if stage in questions.STAGES else ""))

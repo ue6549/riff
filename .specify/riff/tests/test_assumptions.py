@@ -65,6 +65,8 @@ class Screens(unittest.TestCase):
                 "### Needs your attention\n\n- The advice is weak in flat lists.\n\n## Part 2: the record\n")
         self.assertEqual(assumptions.reading_lines(spec, "specs/x/spec.md"),
                          ["READ Part 1 of specs/x/spec.md before you approve (lines 1 to 15). Part 2 is the record behind it."])
+        self.assertEqual(assumptions.reading_lines("## Part 1\n\n## Part 2: the tasks\n", "specs/x/tasks.md"),
+                         ["READ Part 1 of specs/x/tasks.md before you approve (lines 1 to 2). Part 2 is the full task list."])
         self.assertEqual(assumptions.reading_lines("# Spec\n", "specs/x/spec.md"), ["READ specs/x/spec.md before you approve."])
         self.assertEqual(assumptions.conflict_lines(spec), ["RULE CONFLICTS YOU DECIDED. Approving the specification confirms these:",
                                                             "    CON-001: Keys may be personal data", "      Chosen: 2026-12-28, Dana: show them"])

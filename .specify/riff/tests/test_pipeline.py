@@ -200,7 +200,7 @@ class G3Workflow(Base):
         self.assertEqual(self.r.sessions(), [])
 
     def test_missing_unreadable_or_empty_outputs_fail_the_session_check(self):
-        for mode, needle in (("noop", "tasks.md is missing or empty"), ("tasks-bad-outcome", "no recognizable result")):
+        for mode, needle in (("noop", "tasks.md is still the unfilled form"), ("tasks-bad-outcome", "no recognizable result")):
             self.r.cleanup()
             self.setUp()
             self.prime_g2()

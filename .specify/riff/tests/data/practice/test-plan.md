@@ -56,7 +56,7 @@ None relevant.
 
 None. `node --test` is built into Node 18 and later; the existing tests pass at this revision.
 
-## Execution Log *(filled during implementation; empty at G2)*
+## Baseline runs *(only runs made while planning; empty here)*
 
 | Test ID | Command / procedure | Source SHA | Environment | Result | Observed outcome |
 |---|---|---|---|---|---|

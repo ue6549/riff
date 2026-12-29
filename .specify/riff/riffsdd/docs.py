@@ -120,10 +120,14 @@ def is_untouched_spec(text):
             and not re.search(r"\*\*Readiness result\*\*\s*:\s*(READY FOR G1 REVIEW|NOT READY)", body))
 
 
-def is_untouched_plan(text):
-    """True for a plan.md nobody has written in yet: the workflow makes it from the form before the Plan session starts."""
+FORM_TITLES = {"plan.md": "# Implementation Plan: [FEATURE", "tasks.md": "# Tasks: [FEATURE", "analysis.md": "# Analysis: [FEATURE"}
+
+
+def is_untouched_form(name, text):
+    """True for a plan.md, tasks.md or analysis.md nobody has written in yet (the workflow makes each from its form before the session starts):
+    empty, or the form's own title is still there and there is no result."""
     body = clean(text)
-    return (not text.strip()) or ("# Implementation Plan: [FEATURE]" in body and not re.search(r"\*\*Readiness result\*\*\s*:\s*(BLOCKED|DRAFT|READY)", body))
+    return (not text.strip()) or (FORM_TITLES[name] in body and not re.search(r"\*\*Readiness result\*\*\s*:\s*(BLOCKED|DRAFT|READY)", body))
 
 
 def record_field(text, name):

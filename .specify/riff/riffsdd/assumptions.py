@@ -168,7 +168,8 @@ def reading_lines(text, rel):
     second = next((n for _level, title, n in docs.headings(docs.uncomment(text)) if docs.plain(title).lower().startswith("part 2")), None)
     if second is None:
         return ["READ %s before you approve." % rel]
-    return ["READ Part 1 of %s before you approve (lines 1 to %d). Part 2 is the record behind it." % (rel, second - 1)]
+    rest = "is the full task list" if os.path.basename(rel) == "tasks.md" else "is the record behind it"
+    return ["READ Part 1 of %s before you approve (lines 1 to %d). Part 2 %s." % (rel, second - 1, rest)]
 
 
 def conflict_lines(text):

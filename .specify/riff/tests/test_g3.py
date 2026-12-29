@@ -113,6 +113,27 @@ class TasksValidation(Base):
         self.r.write("specs/%s/tasks.md" % FID, tasks(tf=[("TF-01", "OPEN", "design")]))
         self.assertIn("OPEN_FEEDBACK", codes(self.run_t(True)[0]))
 
+    def test_a_ready_list_names_every_requirement_of_the_spec(self):
+        self.r.write("specs/%s/spec.md" % FID, spec())
+        without = tasks().replace("FR-002, ", "")
+        self.r.write("specs/%s/tasks.md" % FID, without)
+        for strict in (False, True):
+            report = self.run_t(strict)[0]
+            self.assertEqual(codes(report), ["TRACEABILITY"])
+            self.assertIn("never mentions FR-002", report.errors[0][1])
+        # a range, or an ID that only a comment holds, does not count
+        for hidden in ("FR-001..FR-003", "<!-- FR-002 needs no work -->"):
+            self.r.write("specs/%s/tasks.md" % FID, without + "\n" + hidden)
+            self.assertIn("TRACEABILITY", codes(self.run_t()[0]), hidden)
+        # a requirement that needs no work says so, with its ID
+        self.r.write("specs/%s/tasks.md" % FID, without + "\n## Requirements with no task\n\n- FR-002: the empty case already returns 0.\n")
+        self.assertTrue(self.run_t(True)[0].ok, self.run_t(True)[0].errors)
+        # a draft is not stopped, only told
+        self.r.write("specs/%s/tasks.md" % FID, without.replace("READY FOR ANALYSIS", "DRAFT — NEEDS REVIEW"))
+        report = self.run_t()[0]
+        self.assertTrue(report.ok, report.errors)
+        self.assertEqual([c for c, _m, _a in report.warnings], ["TRACEABILITY"])
+
     def test_legacy_approval_field_is_invalid(self):
         self.r.write("specs/%s/tasks.md" % FID, tasks(extra="- **Approval**: APPROVED"))
         self.assertIn("LEGACY_APPROVAL", codes(self.run_t()[0]))

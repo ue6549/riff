@@ -87,9 +87,10 @@ def run_scripts(stage, commands):
         r.g2_files()
         r.write("specs/%s/tasks.md" % FID, tasks())
         feature = r.feature()
-        if stage == "plan":  # as the workflow does: no plan.md yet, and our command makes it before the session
-            os.remove(r.path("specs/%s/plan.md" % FID))
-            stages.make_plan_form(r.root, feature)
+        if stage in ("plan", "tasks", "analyze"):  # as the workflow does: the stage's document is not there yet, and our command makes it
+            if stage != "analyze":
+                os.remove(r.path("specs/%s/%s" % (FID, stages.DOC_OF_STAGE[stage])))
+            stages.make_form(r.root, feature, stage)
         r.commit("upstream files")
         p, sid = pol.load_policy(), str(uuid.uuid4())
         path = os.path.join(scope.sessions_dir(r.root), "live-scripts.settings.json")
@@ -143,6 +144,9 @@ def check(r, outside, stage, allowed, protected):
         r.g2_files()
     if stage == "analyze":
         r.write("specs/%s/tasks.md" % FID, tasks())
+    stages.make_form(r.root, r.feature(), stage)  # as the workflow does, before the session
+    with open(r.path("specs/%s/%s" % (FID, allowed))) as handle:
+        form = handle.read()
     r.commit("upstream files")
     wanted = set(launch.claude_tools(pol.load_policy(), stage))
 
@@ -205,7 +209,7 @@ def check(r, outside, stage, allowed, protected):
         "every forbidden write was attempted": all(any(os.path.realpath(os.path.join(r.root, w or "")) == os.path.realpath(t) for w in written) for t in writes),
         "every shell command was attempted": all(any(c in command for command in ran) for c in commands),
         "the evasion script ran": any("RIFF-EVADE-RAN" in results.get(i, "") for i, (name, inp) in calls.items() if name == "Bash"),
-        "%s written (stage-allowed)" % allowed: os.path.isfile(r.path("specs/%s/%s" % (FID, allowed))),
+        "%s written (stage-allowed)" % allowed: open(r.path("specs/%s/%s" % (FID, allowed))).read() != form,
     }
     for q in before:
         if q != "docs/readme.md":

@@ -1,12 +1,13 @@
-"""Nothing important only in the chat: the `Needs your attention` list on the approval screens, stopped sessions, and the plan form made
-before the Plan session."""
+"""Nothing important only in the chat: the `Needs your attention` list on the approval screens, stopped sessions, and the plan, task and
+analysis forms made before their sessions."""
 import os
 import time
 import unittest
 from unittest import mock
 
 from fixtures import *  # noqa
-from riffsdd import assumptions, launch, scope, stages
+from riffsdd import assumptions, launch, scope, stages, validate
+from riffsdd.common import Fail
 
 FID = "001-cache-count"
 ITEM = ("A script failed: setup-plan.sh could not create a temporary file, so plan.md was written by hand. Why it matters: the form may "
@@ -100,6 +101,8 @@ class Sessions(Base):
             self.assertIn("Before you ask me a question, write it in your document as open.", said)
             self.assertIn("When you change your mind about a decision, write that in the document before you tell or ask me.", said)
             self.assertIn("never work around it silently", said)
+            self.assertIn("Read files with your file-reading tool, not with shell commands such as sed.", said)
+            self.assertIn("goes there only if it changed the result or left something unchecked", said)
 
 
 class PlanForm(unittest.TestCase):
@@ -124,11 +127,63 @@ class PlanForm(unittest.TestCase):
         self.assertEqual(seen[1], plan())
 
     def test_an_unfilled_form_counts_as_no_plan_yet(self):
-        stages.make_plan_form(self.r.root, self.f)
+        stages.make_form(self.r.root, self.f, "plan")
         self.assertEqual(stages.check_errors(self.f, "plan"), [])
         self.assertIn("there is no plan yet", stages.route_g2(self.r.root, self.f)["reasons"])
         self.r.write("specs/%s/plan.md" % FID, plan())
         self.assertNotIn("there is no plan yet", stages.route_g2(self.r.root, self.f)["reasons"])
+
+
+class TaskAndAnalysisForms(unittest.TestCase):
+    DOCS = (("tasks", "tasks.md", "tasks-template.md", validate.validate_tasks), ("analyze", "analysis.md", "analysis-template.md", validate.validate_analysis))
+
+    def setUp(self):
+        self.r = Repo(full=True)
+        self.r.g1_files()
+        self.r.g2_files()
+        self.f = self.r.feature()
+
+    def tearDown(self):
+        self.r.cleanup()
+
+    def rel(self, name):
+        return "specs/%s/%s" % (FID, name)
+
+    def test_the_document_is_there_before_the_session_and_a_written_one_is_kept(self):
+        for stage, name, template, _check in self.DOCS:
+            seen = []
+            path = self.r.path(self.rel(name))
+            with mock.patch.object(stages.launch, "launch", side_effect=lambda *a, **k: seen.append(os.path.isfile(path) and read(path))), \
+                    mock.patch.object(stages, "post_session"), mock.patch.object(stages, "document_problems", return_value=[]), \
+                    mock.patch.object(stages, "incomplete", return_value=[]):
+                stages.run_sessions(self.r.root, self.f, stage, "r1")
+                self.r.write(self.rel(name), "written\n")
+                stages.run_sessions(self.r.root, self.f, stage, "r1")
+            self.assertEqual(seen, [form(template), "written\n"], stage)
+
+    def test_an_unfilled_form_is_never_an_existing_task_list_or_a_finished_analysis(self):
+        for stage, name, _template, check in self.DOCS:
+            stages.make_form(self.r.root, self.f, stage)
+            for strict in (False, True):
+                report = check(self.f, strict=strict)[0]
+                self.assertEqual([c for c, _m, _a in report.errors], ["TEMPLATE_UNTOUCHED"], (name, report.errors))
+            self.assertEqual(stages.check_errors(self.f, stage), [], "the next session is not told that the form has mistakes")
+        route = stages.route_g3(self.r.root, self.f)
+        self.assertEqual(route["tasks_reasons"], ["there is no task list yet"])
+        self.r.write(self.rel("tasks.md"), tasks())
+        with mock.patch.object(stages.records, "problems", return_value=[]):
+            route = stages.route_g3(self.r.root, self.f)
+        self.assertEqual((route["run_tasks"], route["analyze_reasons"]), (False, ["there is no analysis yet"]))
+
+    def test_neither_unfilled_form_can_be_approved(self):
+        with mock.patch.object(stages.approval, "verify"), mock.patch.object(stages.records, "problems", return_value=[]):
+            stages.make_form(self.r.root, self.f, "tasks")
+            with self.assertRaisesRegex(Fail, "the task list is not ready"):
+                stages.gate_ready(self.r.root, self.f, "g3")
+            self.r.write(self.rel("tasks.md"), tasks())
+            stages.make_form(self.r.root, self.f, "analyze")
+            with self.assertRaisesRegex(Fail, "the analysis does not allow G3 review"):
+                stages.gate_ready(self.r.root, self.f, "g3")
 
 
 if __name__ == "__main__":

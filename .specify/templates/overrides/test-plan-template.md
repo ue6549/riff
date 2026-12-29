@@ -63,10 +63,10 @@
 
 [What must exist or be repaired first, with its backlog ID. Or `None`.]
 
-### Execution Log
+### Baseline runs
 
-<!-- Filled while the change is built and checked. Before that it holds only runs that show how things stand now, each marked
-     "baseline, before the change". -->
+<!-- Only runs made while planning, before the change, each marked "baseline, before the change". Nobody writes in this file after it is
+     approved: what happens to each planned test is recorded in test-report.md under its test ID. -->
 
 | Test ID | Command / procedure | Source SHA | Environment / device | Result | Observed outcome |
 |---|---|---|---|---|---|

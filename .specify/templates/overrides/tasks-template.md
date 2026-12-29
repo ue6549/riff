@@ -1,131 +1,98 @@
----
-
-description: "Riff task list template for feature implementation"
----
-
 # Tasks: [FEATURE NAME]
 
-**Input**: Design documents from `/specs/[###-feature-name]/`
+**Spec**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md) | **Test plan**: [test-plan.md](test-plan.md) | **Source revision examined**: [sha] | **Date**: [DATE]
 
-**Prerequisites**: spec.md (G1 approved), plan.md and test-plan.md (G2 approved), `.specify/memory/constitution.md`
+<!--
+  RIFF TEMPLATE (project-local). Every section and field in this form always stays; write `None` when there is nothing.
+  This is the list of work for one feature, not the project backlog: the project's tasks, IDs, priorities and statuses stay in docs/BACKLOG.md.
+-->
 
-**Ownership**: This file is the feature-local implementation breakdown. It is NOT a project backlog. `docs/BACKLOG.md` remains the
-system of record for project tasks, IDs, priorities and statuses; never change them from here.
+## Part 1: read and approve this
 
-**Tests**: REQUIRED by the Riff constitution and `test-plan.md`. This overrides the core rule "tests are optional unless requested":
-the approved `test-plan.md` is the request. Every test-plan row with status PLANNED for this milestone (at minimum feasible Unit,
-Integration and Manual) MUST have a task that creates or runs it. Layers marked BLOCKED/DEFERRED/NOT_APPLICABLE get no task but stay
-in the test plan with owner.
-
-**Organization**: Grouped by user story for independent implementation and testing. Parallelize ONLY tasks that touch different files
-and share no state, interface or build step. Do not mark strongly coupled files [P].
-
-## Needs your attention
+### Needs your attention
 
 - [What it is]. Why it matters: [...]. You can: [...].
 
-## Format
+### Summary
 
-Checklist line (strict, as the core tasks command requires):
+- **What is built, in order**: [a few plain lines]
+- **Files that change**: [paths]
+- **What you do by hand**: [for example a check on the simulator, with its test ID; or `None`]
 
-```text
-- [ ] T012 [P] [US1] Short imperative outcome in path/to/file
-```
+### Upstream Feedback
 
-Each task is followed by indented fields. A fresh agent must be able to execute the task from these fields, the approved artifacts
-and the cited sources, without rediscovering the architecture:
+<!-- Raised by Tasks only: one entry for each problem that Tasks cannot settle without changing the approved requirements, plan or test plan. -->
 
-```text
-  - Outcome: [observable result when done]
-  - Covers: FR-001, AC-001 | Design: D-01 | Test-plan: TP-001
-  - Scope: [subsystem; exact files, classes, functions or interfaces to add, change or remove. Nothing outside this list may change]
-  - Instructions: [concrete steps the executor follows; pseudocode or the signature where the plan gives it; cite plan.md sections instead of restating the design]
-  - Tests: [the tests this task creates or changes, by test-plan ID, with the oracle]
-  - Preconditions / depends on: [task IDs, approvals, harness]
-  - Applicable rules: [CS-* IDs (PROPOSED) from plan; named exceptions]
-  - Verify: [exact command or manual procedure and expected result]
-  - Done when: [completion criterion, including what evidence is recorded in test-plan.md Execution Log]
-```
+None found
 
-Task generation records the design; it never invents a consequential design decision. If a task cannot be written without one, record it
-under *Upstream Feedback* and stop at BLOCKED. Do not restate the design; cite plan.md sections. Do not add refactors outside Scope. Stop and ask when a task needs a new
-behavioral/API/default/architecture/threading decision.
+<!-- Example entry (copy it out of this comment only when you have a real one):
 
-<!--
-  ============================================================================
-  The phases/tasks below are SAMPLES. /speckit-tasks MUST replace them with real tasks from spec.md user stories, plan.md,
-  test-plan.md, data-model.md and contracts/. DO NOT keep sample tasks. Order: setup/harness → failing test (red) where feasible →
-  implementation → verification/manual → docs/KB updates → independent-review handoff.
-  Every task MUST map to at least one FR/AC and one test-plan row (infrastructure tasks may cite the prerequisite instead).
-  ============================================================================
+#### TF-01: [short title]
+- **Status**: OPEN
+- **Responsible stage**: [requirements | design | verification]
+- **Affects**: [FR/AC/D/TP IDs, tasks]
+- **Finding**: [what is missing, ambiguous, contradictory or unbuildable]
+- **Evidence**: [document section or `file:lines @ sha`]
+- **Question or decision needed**: [one specific question for the responsible stage]
 -->
 
-## Phase 1: Setup / Test Infrastructure
+### Tasks Record
 
-- [ ] T001 [Sample] Establish baseline: run [command] at [sha] and record known-red results in test-plan.md Execution Log
+- **Readiness result**: [BLOCKED — UPSTREAM FEEDBACK | DRAFT — NEEDS REVIEW | READY FOR ANALYSIS]. Reasons: [...]
+- **Open blockers**: [open TF IDs, or exactly `none`]
 
-## Phase 2: Foundational (Blocking Prerequisites)
+## Part 2: the tasks
 
-**Checkpoint**: Foundation ready; no story work before this completes.
+<!--
+  Under each task line, these fields:
 
-## Phase 3: User Story 1 - [Title] (Priority: P1)
+    - [ ] T012 [P] [US1] Short imperative outcome in path/to/file
+      - Outcome: [observable result when done]
+      - Covers: FR-001, AC-001 | Design: D-01 | Test-plan: TP-001
+      - Scope: [exact files, classes, functions or interfaces to add, change or remove. Nothing outside this list may change]
+      - Instructions: [concrete steps; pseudocode or the signature where the plan gives it; cite plan.md sections instead of restating the design]
+      - Tests: [the tests this task creates or changes, by test-plan ID, with the oracle]
+      - Preconditions / depends on: [task IDs, approvals, harness]
+      - Applicable rules: [CS-* IDs (PROPOSED) from the plan; named exceptions]
+      - Verify: [exact command or manual procedure and expected result]
+      - Done when: [completion criterion. For a test: its result is recorded under its test ID in test-report.md]
+-->
+
+### Phase 1: Setup / Test Infrastructure
+
+[tasks]
+
+### Phase 2: Foundational (Blocking Prerequisites)
+
+[tasks]
+
+**Checkpoint**: [foundation ready; no story work before this completes]
+
+### Phase 3: User Story 1 - [Title] (Priority: P1)
+
+<!-- One phase for each user story, in priority order. -->
 
 **Goal**: [...]
 
 **Independent Test**: [...]
 
-### Tests for User Story 1
+[tasks: tests first, then implementation]
 
-- [ ] T010 [US1] Add failing test for AC-001 in [test file]
+**Checkpoint**: [User Story 1 verified by test-plan rows TP-...]
 
-### Implementation for User Story 1
+### Phase N: Documentation, KB and Review Handoff
 
-- [ ] T011 [US1] [Outcome] in [file]
-
-**Checkpoint**: User Story 1 verified per test-plan rows [TP-...].
-
-## Phase N: Documentation, KB and Review Handoff
-
-- [ ] TXXX Update KB entries/change log, DD-nn rows or backlog proposals made false or needed by this change (proposals only for backlog)
-- [ ] TXXX Prepare independent-review packet: diff, spec/plan/test-plan, executed-check log, NOT_RUN list
-
----
-
-## Dependencies & Execution Order
-
-[Phase and task dependency graph; call out tasks that must be serialized because they share files or state.]
-
-## Implementation Strategy
-
-[Smallest verifiable increment first; stop at each checkpoint for the verification recorded in test-plan.md.]
-
-## Notes
-
-- [P] = different files, no shared state, no unfinished dependency
-- Verification evidence = command, source SHA, result, run/not run. Never mark a task done on unexecuted verification
-- Commits and merges need separate authorization (AGENTS.md, PD-13)
-
-## Upstream Feedback
-
-<!-- Raised by /speckit-tasks only. Write `None found` when there is none. Otherwise one entry per problem that Tasks cannot settle without changing approved requirements,
-     the plan or the test plan. Tasks never edits those files. Later, when the receiving stage has fixed it, Tasks re-enters, closes the entry as `RESOLVED (<date>, tasks session: what changed)` and revises the tasks. -->
-
-None found
-
-<!-- Example entry (delete the comment markers only when you have a real entry):
-
-### TF-01: [short title]
-- **Status**: OPEN
-- **Responsible stage**: [requirements | design | verification]
-- **Affects**: [FR/AC/D/TP IDs, tasks]
-- **Finding**: [what is missing, ambiguous, contradictory or unbuildable]
-- **Evidence**: [artifact section or `file:lines @ sha`]
-- **Question or decision needed**: [one specific question for the responsible stage]
+<!--
+  Usual tasks here: update knowledge base entries and their change log, DD rows or backlog proposals that the change makes false or needs
+  (proposals only for the backlog); prepare the packet for an independent review (diff, spec, plan, test plan, checks run, checks not run).
 -->
 
-## Tasks Record
+[tasks]
 
-- **Readiness result**: [BLOCKED — UPSTREAM FEEDBACK | DRAFT — NEEDS REVIEW | READY FOR ANALYSIS]. Reasons: [...]
-- **Open blockers**: [open TF IDs, or exactly `none`]
-<!-- BLOCKED: at least one TF entry is OPEN. DRAFT: the breakdown is incomplete (name what is missing). READY FOR ANALYSIS: every approved requirement and every PLANNED
-     test-plan row is covered by a task, dependencies are explicit, and no TF entry is OPEN. The tasks record has no approval field; G3 approval is a workflow gate and a git tag. -->
+### Requirements with no task
+
+[Each requirement ID that needs no work, with the reason. Or `None`.]
+
+### Dependencies & Execution Order
+
+[Which tasks wait for which, and which must run one after another because they share files, state or a build step.]

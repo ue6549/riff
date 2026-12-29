@@ -136,11 +136,6 @@ class Screen(Base):
         self.assertIn("Decisions recorded as made by a person: none.", assumptions.for_gate(self.f, "g2"))
 
 
-def form(name):
-    with open(os.path.join(SPECIFY_DIR, "templates", "overrides", name), encoding="utf-8") as handle:
-        return handle.read()
-
-
 class Forms(unittest.TestCase):
     def setUp(self):
         with open(os.path.join(SPECIFY_DIR, "preset-src", "riff-design", "commands", "speckit.plan.md"), encoding="utf-8") as handle:
@@ -165,9 +160,10 @@ class Forms(unittest.TestCase):
         first, second = form("test-plan-template.md").split("\n## Part 2")
         for title in ("Coverage Gaps and Risks", "Not Verifiable / Manual-Only", "Known-Red Baseline"):
             self.assertIn("\n### " + title, first)
-        for title in ("Verification Matrix", "Does this plan detect a wrong design?", "Layer Coverage Summary", "Execution Log"):
+        for title in ("Verification Matrix", "Does this plan detect a wrong design?", "Layer Coverage Summary", "Baseline runs"):
             self.assertIn("\n### " + title, second)
         self.assertIn('"baseline, before the change"', second)
+        self.assertIn("recorded in test-report.md", second)
         self.assertNotIn("Traceability", first + second)  # the plan has that table; it is written once
 
     def test_the_skill_reads_the_spec_form_as_it_is(self):
@@ -193,6 +189,52 @@ class Forms(unittest.TestCase):
         self.assertIn("strategy: replace", self.skill)
         for word in validate.G2_OUTCOMES + ("RESOLVED (<YYYY-MM-DD>, planning session:", "baseline, before the change", "Assumptions Relied On"):
             self.assertIn(word, self.skill)
+
+
+class DeliveryForms(unittest.TestCase):
+    """The task and analysis forms, and the two skills that fill them."""
+    FORMS = (("tasks-template.md", ("Needs your attention", "Summary", "Upstream Feedback", "Tasks Record"), ("Phase 1", "Requirements with no task",
+              "Dependencies")),
+             ("analysis-template.md", ("Needs your attention", "Summary", "Findings", "Analysis Record"), ("What was examined", "Assessment")))
+
+    def test_what_is_approved_is_in_part_1(self):
+        for name, first_titles, second_titles in self.FORMS:
+            first, second = form(name).split("\n## Part 2")
+            for title in first_titles:
+                self.assertIn("\n### " + title, first, name)
+            for title in second_titles:
+                self.assertIn("\n### " + title, second, name)
+
+    def test_an_unfilled_form_holds_no_task_no_entry_and_no_result(self):
+        tasks_form, analysis_form = form("tasks-template.md"), form("analysis-template.md")
+        self.assertEqual(validate.TASK_ITEM_RE.findall(docs.clean(tasks_form)), [])
+        self.assertEqual(validate.tf_entries(tasks_form), ([], []))
+        self.assertEqual(validate.af_entries(analysis_form), ([], []))
+        for text, outcomes in ((tasks_form, validate.TASKS_OUTCOMES), (analysis_form, validate.ANALYSIS_OUTCOMES)):
+            self.assertIsNone(validate._outcome(text, outcomes, validate.Report(), "x.md")[0])
+
+    def test_the_example_entries_of_the_forms_can_be_read_once_copied_out(self):
+        for name, read_entries in (("tasks-template.md", validate.tf_entries), ("analysis-template.md", validate.af_entries)):
+            text = form(name)
+            example = text[text.index("\n#### ") + 1:]
+            example = example[:example.index("\n-->")]
+            example = re.sub(r"\[[^\]]*\]", "x", example)
+            entries, problems = read_entries(text.replace("None found", example))
+            self.assertEqual([(e["id"][3:], e["status"]) for e in entries], [("01", "OPEN")], name)
+            self.assertEqual(problems, [], name)
+            broken = read_entries(text.replace("None found", example.replace("#### ", "#### Entry ")))[1]
+            self.assertEqual(len(broken), 1, "a heading that cannot be read is reported, not skipped: " + name)
+
+    def test_the_skills_keep_the_scripts_and_the_words_the_checks_read(self):
+        for name, script, words in (("speckit.tasks.md", "scripts/bash/setup-tasks.sh --json", validate.TASKS_OUTCOMES + ("test-report.md", "#### TF-nn", "[TaskID] [P?] [Story?]")),
+                                    ("speckit.analyze.md", "scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks",
+                                     validate.ANALYSIS_OUTCOMES + ("#### AF-nn", "MATERIAL", "ADVISORY"))):
+            with open(os.path.join(SPECIFY_DIR, "preset-src", "riff-delivery", "commands", name), encoding="utf-8") as handle:
+                skill = handle.read()
+            self.assertIn("sh: " + script, skill)
+            self.assertIn("strategy: replace", skill)
+            for word in words:
+                self.assertIn(word, skill)
 
 
 if __name__ == "__main__":

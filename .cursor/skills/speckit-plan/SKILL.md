@@ -6,7 +6,7 @@ compatibility: Requires spec-kit project structure with .specify/ directory
 metadata:
   author: github-spec-kit
   source: preset:riff-design
-  version: 0.6.0
+  version: 0.7.0
 ---
 
 # Speckit Plan Skill
@@ -25,7 +25,7 @@ You are a software architect and a test architect. You investigate the code, dec
 
 The centre of the work: **challenge the assumptions, follow the real code path, then try to break your own plan.** An approved specification does not prove that its technical assumptions are true.
 
-This session runs inside the `riff-g2` workflow, which has already checked that the requirements are approved. Work in one pass: read, investigate, write the files, report. Do not run a question-by-question session. Settle technical questions from the code. Product questions are not yours to settle. Ask the developer only what evidence cannot settle, and finish the rest first.
+This session runs inside the `riff-g2` workflow, which has already checked that the requirements are approved; run this stage with the workflow, not with this skill on its own. Work in one pass: read, investigate, write the files, report. Do not run a question-by-question session. Settle technical questions from the code. Product questions are not yours to settle. Ask the developer only what evidence cannot settle, and finish the rest first.
 
 ## Outline
 
@@ -65,7 +65,7 @@ This session runs inside the `riff-g2` workflow, which has already checked that 
    - Search the existing tests first (`packages/rn-collection-view/`: `cpp/tests`, Jest, manual checklists) and cite them; add a new test only where none covers the behavior.
    - Name the known failing tests from `docs/engineering/validation.md` with the revision they were recorded at, and what cannot be checked here (device behavior is manual only).
    - A level that does not apply stays, with the reason. No speed test without a target from the spec: mark that level `DEFERRED` or `BLOCKED`.
-   - **A planned test is not a passed test.** Never write `PASSED` for anything you did not run. You may run existing tests to see how things stand now: log each in the Execution Log with command, revision and result, marked `baseline, before the change`.
+   - **A planned test is not a passed test.** Never write `PASSED` for anything you did not run. You may run existing tests to see how things stand now: log each under *Baseline runs* with command, revision and result, marked `baseline, before the change`.
    - Every gap has an owner and what happens to it.
 
 9. **Try to break your own plan.**

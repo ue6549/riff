@@ -470,16 +470,10 @@ def validate_g2(feature, strict=False, spec_ids=None):
             if rest is not None:
                 _settled(report, plan_rel, r["line"], r["id"], rest, "RESOLVED")
     spec_ids = spec_ids_of(feature) if spec_ids is None else spec_ids
-    if outcome is not None and outcome != G2_OUTCOMES[0] and spec_ids:
+    if outcome is not None and outcome != G2_OUTCOMES[0]:
         texts = [plan] + ([docs.read_text(feature.path("test-plan.md"))] if _present(feature, "test-plan.md") else [])
-        mentioned = set(re.findall(r"\bN?FR-\d{3}[a-z]*\b", "\n".join(docs.uncomment(t) for t in texts)))
-        missing = sorted(set(spec_ids) - mentioned)
-        if missing:
-            said = "the plan and test plan never mention %s. Give each a design part and a test, or a named gap, and write each ID (a range does not count)" % ", ".join(missing)
-            if ready or strict:
-                report.error("TRACEABILITY", said, plan_rel)
-            else:
-                report.warn("TRACEABILITY", "advisory: " + said, plan_rel)
+        _traceability(report, plan_rel, spec_ids, texts, "the plan and test plan never mention %s. Give each a design part and a test, or a named gap, "
+                      "and write each ID (a range does not count)", ready or strict)
     if strict:
         if not _present(feature, "test-plan.md"):
             report.error("MISSING_ARTIFACT", "test-plan.md is missing or empty", tp_rel)
@@ -520,14 +514,35 @@ def _check_entries(entries, report, artifact, allowed_stages, severity=False, se
         report.error("DUPLICATE_ID", "%s appears more than once" % dup, artifact)
 
 
+def _traceability(report, artifact, spec_ids, texts, said, stop):
+    """Every requirement id of the spec is written somewhere in these documents. `said` has a %s for the missing ids; without `stop` it only warns."""
+    mentioned = set(re.findall(r"\bN?FR-\d{3}[a-z]*\b", "\n".join(docs.uncomment(t) for t in texts)))
+    missing = sorted(set(spec_ids) - mentioned)
+    if missing and stop:
+        report.error("TRACEABILITY", said % ", ".join(missing), artifact)
+    elif missing:
+        report.warn("TRACEABILITY", "advisory: " + said % ", ".join(missing), artifact)
+
+
+def _unfilled(report, artifact, name, text):
+    """An unfilled form is not a document: nothing else in it is read."""
+    if not docs.is_untouched_form(name, text):
+        return False
+    report.error("TEMPLATE_UNTOUCHED", "%s is still the unfilled form: its title and its result are not filled in" % name, artifact)
+    return True
+
+
 def validate_tasks(feature, strict=False):
-    """tasks.md: recognizable outcome and readable upstream feedback after the session; ready, no open feedback and at least one task item before analysis."""
+    """tasks.md: recognizable outcome and readable upstream feedback after the session; ready, no open feedback and at least one task item before analysis.
+    Once the list says it is ready, and before approval, every requirement id of the spec is written in it."""
     report = Report()
     rel = feature.relpath("tasks.md")
     if not _present(feature, "tasks.md"):
         report.error("MISSING_ARTIFACT", "tasks.md is missing or empty", rel)
         return report, {}
     text = docs.read_text(feature.path("tasks.md"))
+    if _unfilled(report, rel, "tasks.md", text):
+        return report, {}
     _legacy_approval(text, report, rel)
     outcome, _readiness = _outcome(text, TASKS_OUTCOMES, report, rel)
     _open_blockers(text, report, rel, strict)
@@ -542,6 +557,9 @@ def validate_tasks(feature, strict=False):
         report.warn("FEEDBACK_OUTCOME", "%s is OPEN but the outcome is not BLOCKED" % ", ".join(e["id"] for e in open_tf), rel)
     if not items and outcome not in (None, TASKS_OUTCOMES[0]):
         report.warn("NO_TASKS", "no `- [ ] Tnnn` task item found", rel)
+    if outcome is not None and outcome != TASKS_OUTCOMES[0]:
+        _traceability(report, rel, spec_ids_of(feature), [text], "the task list never mentions %s. Give each a task, or list it under `Requirements with "
+                      "no task` with the reason, and write each ID (a range does not count)", strict or outcome == TASKS_OUTCOMES[2])
     if strict:
         if outcome != TASKS_OUTCOMES[2]:
             report.error("NOT_READY", "tasks are not READY FOR ANALYSIS (outcome: %s)" % (outcome or "missing"), rel)
@@ -560,6 +578,8 @@ def validate_analysis(feature, strict=False):
         report.error("MISSING_ARTIFACT", "analysis.md is missing or empty", rel)
         return report, {}
     text = docs.read_text(feature.path("analysis.md"))
+    if _unfilled(report, rel, "analysis.md", text):
+        return report, {}
     _legacy_approval(text, report, rel)
     outcome, _readiness = _outcome(text, ANALYSIS_OUTCOMES, report, rel)
     _open_blockers(text, report, rel, strict)
