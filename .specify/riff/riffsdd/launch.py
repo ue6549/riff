@@ -2,9 +2,11 @@
 
 - stdin stays as inherited (re-opening it as /dev/tty crashes Claude Code: kqueue EINVAL); stdout/stderr go to the tty device.
 - Per-session settings (hook + sandbox) are generated from policy.json; no permission rule is added or changed.
+- A stopped session can be continued, in the same stage only and only when the developer says so. Every other session starts fresh.
 - On timeout, SIGTERM/SIGHUP or workflow death the whole descendant tree is killed. Nothing is restored or deleted."""
 from __future__ import annotations
 
+import glob
 import json
 import os
 import re
@@ -73,6 +75,12 @@ def stopped_sessions(root, feature_id, stages=None):
     return sorted((e for e in mine if not ended_normally(e)), key=lambda e: e.get("started_at", 0))
 
 
+def stopped_last(root, feature_id, stage):
+    """The last session of this stage and feature, if it was stopped. Only that one can be continued."""
+    mine = sorted((e for e in iter_evidence(root) if e.get("feature") == feature_id and e.get("stage") == stage), key=lambda e: e.get("started_at", 0))
+    return mine[-1] if mine and not ended_normally(mine[-1]) else None
+
+
 def why_stopped(ev):
     if ev.get("status") != "ended":
         return "no end was recorded"
@@ -95,6 +103,37 @@ def stopped_note(root, feature_id):
     last = mine[-1]
     return ("The session before this one (%s, started %s) was stopped: %s. Before anything else, look in the documents for questions that "
             "are still open and doubts written there, and raise them with me." % (last.get("stage"), when(last), why_stopped(last)))
+
+
+def continue_note(ev):
+    """The opening message of a continued session, under the stage's command."""
+    return ("This chat was stopped (%s) and you are now continuing it. Before anything else, read your documents again: they may have "
+            "changed since, so do not rely on what you remember of them." % why_stopped(ev))
+
+
+def chat_file(sid):
+    """Claude Code's record of a chat, or None. Claude Code deletes old ones after a while."""
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    found = glob.glob(os.path.join(base, "projects", "*", sid + ".jsonl"))
+    return found[0] if found else None
+
+
+def choose_continue(root, stage, feature_id, say, stdin=None):
+    """The stopped session to continue, or None to start fresh. Asked only when the last session of this stage and feature was stopped."""
+    ev = stopped_last(root, feature_id, stage)
+    if ev is None:
+        return None
+    say("\n[riff] The last %s session of this feature was stopped (started %s: %s).\n" % (stage, when(ev), why_stopped(ev)))
+    if not chat_file(ev["session"]):
+        say("[riff] Its chat no longer exists, so this session starts fresh from the files.\n")
+        return None
+    while True:
+        say("Choose [1] continue the old chat (suggested)   [2] start fresh from the files: ")
+        line = (stdin or sys.stdin).readline()
+        if not line or line.strip() == "2":
+            return None
+        if line.strip() == "1":
+            return ev
 
 
 def hook_command(root):
@@ -223,25 +262,23 @@ def _alive(pid):
 
 def tool_use_count(sid, root=None):
     """Diagnostic only: unique Write/Edit/Bash tool calls in Claude's transcript for this session, de-duplicated by tool_use id
-    (None if the transcript is not found). Claude also logs request records that replay earlier calls; those are not new calls."""
-    base = os.path.join(os.path.expanduser("~"), ".claude", "projects")
-    if not os.path.isdir(base):
+    (None if the transcript is not found). Claude also logs request records that replay earlier calls; those are not new calls.
+    A continued chat starts as a copy, so its count includes the calls of the chat it continues."""
+    path = chat_file(sid)
+    if not path:
         return None
-    for dirpath, _dirs, files in os.walk(base):
-        if sid + ".jsonl" in files:
-            ids = set()
-            with open(os.path.join(dirpath, sid + ".jsonl")) as handle:
-                for line in handle:
-                    try:
-                        record = json.loads(line)
-                    except ValueError:
-                        continue
-                    content = (record.get("message") or {}).get("content") if record.get("type") == "assistant" else None
-                    for block in content if isinstance(content, list) else []:
-                        if block.get("type") == "tool_use" and block.get("name") in ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"):
-                            ids.add(block.get("id"))
-            return len(ids)
-    return None
+    ids = set()
+    with open(path) as handle:
+        for line in handle:
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            content = (record.get("message") or {}).get("content") if record.get("type") == "assistant" else None
+            for block in content if isinstance(content, list) else []:
+                if block.get("type") == "tool_use" and block.get("name") in ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"):
+                    ids.add(block.get("id"))
+    return len(ids)
 
 
 STAGE_PERSONA = {
@@ -321,9 +358,16 @@ def guard_args(exe, settings_path, root, stage, feature, policy):
             "--strict-mcp-config", "--disallowedTools=" + ",".join(denied)]
 
 
-def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems=(), stopped=""):
-    """The complete command for one governed session."""
-    return guard_args(exe, settings_path, root, stage, feature, policy) + [
+def continue_args(old_sid):
+    """Open an earlier chat as a copy under this session's new id (`--session-id`), so the earlier chat and its record stay as they were.
+    The earlier chat brings only its messages; the guard flags and settings are the ones on this command line. Its system prompt is the
+    exception: Claude Code records it with the chat and would reuse the old one, so recording is switched off."""
+    return ["--resume", old_sid, "--fork-session", "--system-prompt-snapshot", "off"]
+
+
+def session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems=(), stopped="", resume=""):
+    """The complete command for one governed session. `resume` is the id of a stopped session whose chat this one continues."""
+    return guard_args(exe, settings_path, root, stage, feature, policy) + (continue_args(resume) if resume else []) + [
         "--session-id", sid, "--name", "riff-%s-%s" % (stage, feature.id), "--append-system-prompt", system_prompt(stage, feature, sid, run_id),
         initial_prompt(stage, feature, description, feedback_text, problems, stopped)]
 
@@ -354,51 +398,69 @@ def launch(root, stage, feature, run_id, description="", feedback_text="", timeo
     with open(settings_path, "w") as handle:
         json.dump(settings, handle, indent=1)
     selftest_hook(root, settings, stage, feature, sid)
+    tty = open(tty_path, "w")
+
+    def say(text):
+        tty.write(text)
+        tty.flush()
+    if note:
+        say("\n[riff] %s" % note)
+    old = choose_continue(root, stage, feature.id, say)
     before = scope.snapshot(root)
     stopped = stopped_note(root, feature.id)  # read before this session's own record exists
     limit = session_limit(stage, timeout)
     evidence = {"session": sid, "run_id": run_id, "stage": stage, "attempt": attempt, "feature": feature.id, "started_at": time.time(),
                 "status": "started", "timeout": limit, "before": before, "branch": current_branch(root)}
+    if old:
+        evidence["continued_from"] = old["session"]
     scope.save(root, sid, evidence)
     env = dict(os.environ, RIFF_ROOT=root, RIFF_STAGE=stage, RIFF_FEATURE=feature.id, RIFF_SESSION=sid, RIFF_RUN_ID=run_id,
                SPECIFY_FEATURE_DIRECTORY=feature.rel, SPECIFY_FEATURE_NO_PERSIST="1")
-    args = session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems, stopped)
+    say("\n[riff] %s %s session | feature %s | workflow run %s | session %s (attempt %d). Type /exit when the agent says it is finished.\n"
+        % ("continuing the old chat in a" if old else "starting", stage, feature.id, run_id, sid[:8], attempt))
     state = {"reason": None}
-    tty = open(tty_path, "w")
-    if note:
-        tty.write("\n[riff] %s" % note)
-    tty.write("\n[riff] starting %s session | feature %s | workflow run %s | session %s (attempt %d). Type /exit when the agent says it is finished.\n" % (stage, feature.id, run_id, sid[:8], attempt))
-    tty.flush()
-    child = subprocess.Popen(args, stdin=None, stdout=tty, stderr=tty, cwd=root, env=env,
-                             preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
-    parent = os.getppid()
-    # A guardian in its own session outlives a SIGKILLed launcher and then stops the agent tree (no orphaned agent).
-    subprocess.Popen([sys.executable, "-B", "-m", "riffsdd", "guard", str(os.getpid()), str(child.pid)], stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
-                     env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=os.path.join(root, ".specify", "riff")))
-
-    def stop(reason):
-        if state["reason"] is None:
-            state["reason"] = reason
-            kill_tree(child.pid)
-
-    def on_signal(signum, _frame):
-        stop("signal-%s" % signal.Signals(signum).name)
-
-    for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, on_signal)
-    signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl-C belongs to Claude Code's prompt, not to the launcher
     start = time.time()
 
-    def watchdog():
-        while child.poll() is None:
-            if time.time() - start > limit:
-                stop("timeout")
-            elif os.getppid() != parent:
-                stop("workflow-process-died")
-            time.sleep(1)
-    threading.Thread(target=watchdog, daemon=True).start()
-    code = child.wait()
+    def run(resume, opening):
+        """One `claude` process under the guard, watched until it ends."""
+        args = session_args(exe, settings_path, root, stage, feature, policy, sid, run_id, description, feedback_text, problems, opening, resume)
+        child = subprocess.Popen(args, stdin=None, stdout=tty, stderr=tty, cwd=root, env=env,
+                                 preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+        parent = os.getppid()
+        # A guardian in its own session outlives a SIGKILLed launcher and then stops the agent tree (no orphaned agent).
+        subprocess.Popen([sys.executable, "-B", "-m", "riffsdd", "guard", str(os.getpid()), str(child.pid)], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                         env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=os.path.join(root, ".specify", "riff")))
+
+        def stop(reason):
+            if state["reason"] is None:
+                state["reason"] = reason
+                kill_tree(child.pid)
+
+        def on_signal(signum, _frame):
+            stop("signal-%s" % signal.Signals(signum).name)
+
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, on_signal)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl-C belongs to Claude Code's prompt, not to the launcher
+
+        def watchdog():
+            while child.poll() is None:
+                if time.time() - start > limit:
+                    stop("timeout")
+                elif os.getppid() != parent:
+                    stop("workflow-process-died")
+                time.sleep(1)
+        threading.Thread(target=watchdog, daemon=True).start()
+        return child, child.wait()
+
+    child, code = run(old["session"] if old else "", continue_note(old) if old else stopped)
+    # An old chat that cannot be opened ends `claude` with an error before this session has a chat of its own.
+    if old and code != 0 and not state["reason"] and not chat_file(sid):
+        say("\n[riff] The old chat could not be opened. Starting fresh from the files.\n")
+        evidence["chat_not_opened"] = evidence.pop("continued_from")
+        scope.save(root, sid, evidence)
+        child, code = run("", stopped)
     survivors = descendants(child.pid) if state["reason"] else []
     after = scope.snapshot(root)
     logpath = os.path.join(scope.sessions_dir(root), sid + ".hooklog")
@@ -414,7 +476,8 @@ def launch(root, stage, feature, run_id, description="", feedback_text="", timeo
     tty.flush()
     if state["reason"]:
         raise Fail("session was terminated", "the session ended by %s after %ds; the whole process tree was stopped" % (state["reason"], time.time() - start), None,
-                   "Your files were not changed or restored. Run `specify workflow resume %s` to start a fresh session, or fix the cause first." % run_id)
+                   "Your files were not changed or restored. Run `specify workflow resume %s` to go on (you are asked whether to continue this chat or "
+                   "start fresh), or fix the cause first." % run_id)
     if code != 0:
         raise Fail("agent exited with an error", "claude exited with code %s" % code, None, "Check the session output above, then run `specify workflow resume %s`." % run_id)
     return evidence

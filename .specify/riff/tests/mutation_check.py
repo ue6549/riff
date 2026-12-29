@@ -186,6 +186,17 @@ MUTATIONS = [
      ["test_review.Records"]),
     ("the developer is not told why Clarify starts", "stages.py", "        note = \"Clarify runs because %s.\" % NOT_REVIEWED", "        note = \"\"",
      ["test_review.Once.test_nothing_open_still_gets_one_clarify_and_no_second_one"]),
+    ("a session of another stage is offered to be continued", "launch.py", 'if e.get("feature") == feature_id and e.get("stage") == stage), key',
+     'if e.get("feature") == feature_id), key', ["test_attention.ContinueQuestion"]),
+    ("a session that ended normally is offered to be continued", "launch.py", "return mine[-1] if mine and not ended_normally(mine[-1]) else None",
+     "return mine[-1] if mine else None", ["test_attention.ContinueQuestion"]),
+    ("continuing writes into the stopped chat instead of a copy", "launch.py", '"--resume", old_sid, "--fork-session", ', '"--resume", old_sid, ',
+     ["test_attention.ContinueQuestion", "test_pipeline.G3Workflow.test_a_stopped_session_can_be_continued_and_only_in_its_own_stage"]),
+    ("a continued chat keeps its old session rules", "launch.py", ', "--system-prompt-snapshot", "off"]', "]", ["test_attention.ContinueQuestion"]),
+    ("a chat that cannot be opened ends the stage", "launch.py", "if old and code != 0 and not state", "if False and code != 0 and not state",
+     ["test_pipeline.G3Workflow.test_a_chat_that_cannot_be_opened_is_said_and_the_session_starts_fresh"]),
+    ("a continued session is not told to read its documents again", "launch.py", "continue_note(old) if old else stopped)", "stopped)",
+     ["test_pipeline.G3Workflow.test_a_stopped_session_can_be_continued_and_only_in_its_own_stage"]),
 ]
 
 

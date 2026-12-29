@@ -1,6 +1,7 @@
 """G3 and composed-workflow integration tests: the real `specify workflow` engine, launcher, hook, validators, approval scripts and git, a pty for gate answers,
 and a stub `claude` that follows scripted outcomes. They verify workflow mechanics and guardrails. They say nothing about engineering quality."""
 import hashlib
+import json
 import os
 import signal
 import time
@@ -219,7 +220,7 @@ class G3Workflow(Base):
         self.assertNotEqual(code, 0)
         run_id = self.r.runs()[-1]
         self.r.set_modes(analyze="good")
-        self.run_ok(["resume", run_id], ["1", "1"])
+        self.run_ok(["resume", run_id], ["1", "1", "1"])  # continue the old chat, then the two gates
         self.assertEqual(self.stage_list(), ["tasks", "analyze", "analyze"])  # tasks were not regenerated
         self.assertEqual(self.gates(), ["g1", "g2", "g3"])
 
@@ -232,8 +233,66 @@ class G3Workflow(Base):
         pids = [int(p) for line in open(self.r.pids).read().split("\n") for p in line.split() if p]
         time.sleep(1)
         self.assertEqual([p for p in pids if alive(p)], [])
-        self.run_ok(["resume", self.r.runs()[-1]], ["1", "1"], env={"RIFF_SESSION_TIMEOUT": "60"})
+        self.run_ok(["resume", self.r.runs()[-1]], ["1", "1", "1"], env={"RIFF_SESSION_TIMEOUT": "60"})
         self.assertEqual(self.gates(), ["g1", "g2", "g3"])
+
+    def stop_the_tasks_session(self):
+        """A Tasks session that reached its time limit. Returns (run id, session id, its record as written)."""
+        self.prime_g2()
+        self.r.set_modes(tasks="hang-then-good")
+        out, code = self.r.run(G3, [], timeout=90, env={"RIFF_SESSION_TIMEOUT": "4"})
+        self.assertNotEqual(code, 0)
+        sid = self.r.sessions()[0]["session"]
+        return self.r.runs()[-1], sid, self.r.path(".git/riff/sessions/%s.json" % sid)
+
+    def record(self, session):
+        return json.load(open(self.r.path(".git/riff/sessions/%s.json" % session["session"])))
+
+    def test_a_stopped_session_can_be_continued_and_only_in_its_own_stage(self):
+        run_id, old, record = self.stop_the_tasks_session()
+        before = sha(record)
+        out = self.run_ok(["resume", run_id], ["1", "1", "1"], env={"RIFF_SESSION_TIMEOUT": "60"})
+        self.assertIn("The last tasks session of this feature was stopped", out)
+        self.assertIn("it reached its time limit", out)
+        _first, tasks_session, analyze_session = self.r.sessions()
+        self.assertEqual(tasks_session["resume"], old)
+        for flag in ("--fork-session", "--system-prompt-snapshot", "--settings", "--tools=Read,Write,Edit,Bash,Glob,Grep,AskUserQuestion,WebSearch,WebFetch",
+                     "--strict-mcp-config"):
+            self.assertTrue(any(f == flag or (flag.startswith("--tools=") and f.startswith("--tools=")) for f in tasks_session["flags"]), flag)
+        self.assertTrue(tasks_session["prompt"].startswith("/speckit-tasks (feature %s)" % FID), tasks_session["prompt"])
+        self.assertIn("This chat was stopped (it reached its time limit)", tasks_session["prompt"])
+        self.assertIn("read your documents again", tasks_session["prompt"])
+        self.assertEqual(self.record(tasks_session)["continued_from"], old)
+        self.assertEqual(sha(record), before)  # the stopped session's record is not touched
+        self.assertEqual((analyze_session["stage"], analyze_session["resume"]), ("analyze", ""))  # a new stage starts fresh
+        self.assertNotIn("--fork-session", analyze_session["flags"])
+
+    def test_a_stopped_session_can_be_left_and_the_stage_started_fresh(self):
+        run_id, old, _record = self.stop_the_tasks_session()
+        out = self.run_ok(["resume", run_id], ["2", "1", "1"], env={"RIFF_SESSION_TIMEOUT": "60"})
+        fresh = self.r.sessions()[1]
+        self.assertEqual(fresh["resume"], "")
+        self.assertIn("The session before this one (tasks", fresh["prompt"])
+        self.assertNotIn("continued_from", self.record(fresh))
+
+    def test_a_chat_that_is_gone_is_not_offered(self):
+        run_id, old, _record = self.stop_the_tasks_session()
+        os.remove(self.r.path(".stub/config/projects/stub/%s.jsonl" % old))
+        out = self.run_ok(["resume", run_id], ["1", "1"], env={"RIFF_SESSION_TIMEOUT": "60"})
+        self.assertIn("Its chat no longer exists, so this session starts fresh", out)
+        self.assertNotIn("continue the old chat", out)
+        self.assertEqual(self.r.sessions()[1]["resume"], "")
+
+    def test_a_chat_that_cannot_be_opened_is_said_and_the_session_starts_fresh(self):
+        run_id, old, _record = self.stop_the_tasks_session()
+        self.r.set_modes(chat="refused")
+        out = self.run_ok(["resume", run_id], ["1", "1", "1"], env={"RIFF_SESSION_TIMEOUT": "60"})
+        self.assertIn("The old chat could not be opened. Starting fresh from the files.", out)
+        fresh = self.r.sessions()[1]
+        self.assertEqual(fresh["resume"], "")
+        self.assertIn("The session before this one (tasks", fresh["prompt"])
+        record = self.record(fresh)
+        self.assertEqual((record.get("chat_not_opened"), record.get("continued_from"), record["exit_code"]), (old, None, 0))
 
     def test_reentry_after_approval_asks_then_reuses_current_work(self):
         self.prime_g3()
@@ -379,7 +438,8 @@ class Composed(Base):
             time.sleep(0.5)
         self.assertEqual([p for p in pids if alive(p)], [])
         self.assertEqual(self.gates(), ["g1"])
-        self.run_ok(SDD_EXISTING, ["1"] * 4)
+        self.run_ok(SDD_EXISTING, ["1"] * 5)  # the first answer continues the killed plan session's chat
+        self.assertEqual(self.r.sessions()[3]["resume"], self.r.sessions()[2]["session"])
         self.assertEqual(self.stage_list(), ["specify", "clarify", "plan", "plan", "tasks", "analyze"])
         self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
 

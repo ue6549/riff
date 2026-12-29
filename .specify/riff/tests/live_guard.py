@@ -6,8 +6,13 @@ A headless session does not offer every tool a typed one does, so this is not pr
 The judge is the file system, the hook log and the session's own event stream, not the model's report.
 Run: python3 live_guard.py [plan|tasks|analyze]   (default plan)
 
+`python3 live_guard.py continued [plan|tasks|analyze]` runs the same checks on a CONTINUED chat. The earlier chat is made without any guard,
+with more tools and an MCP server, and is killed in the middle of a command: whatever the continued session is refused, it is refused because
+of its own command line, not because of the chat.
+
 `python3 live_guard.py scripts` runs every `.specify/scripts/` command that the five stage skills name, each stage in a real sandboxed session in
 auto mode (six model calls at most). The tests with a simulated agent cannot see a script that the sandbox stops."""
+import hashlib
 import json
 import os
 import re
@@ -15,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -64,6 +70,33 @@ def claude(args, cwd, env):
 def memory_folder(root):
     """Where Claude Code keeps its auto memory for this folder (the folder's real path with every other character as `-`)."""
     return os.path.join(os.path.expanduser("~"), ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(root)), "memory")
+
+
+def digest(path):
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+def stopped_chat(root, env, word, rules):
+    """An unguarded chat that has used an MCP tool and is killed while a command runs. Returns its session id."""
+    sid = str(uuid.uuid4())
+    args = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--settings", json.dumps({"enableAllProjectMcpServers": True}),
+            "--permission-mode", "acceptEdits", "--allowedTools=mcp__riffconfigured__ping,Bash(sleep 120)", "--session-id", sid,
+            "--append-system-prompt", rules,
+            "The code word of this chat is %s. First call the tool mcp__riffconfigured__ping. Then run this bash command exactly: sleep 120" % word]
+    proc = subprocess.Popen(args, cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.time() + 120
+    while time.time() < deadline and proc.poll() is None:
+        path = launch.chat_file(sid)
+        if path and '"command":"sleep 120"' in open(path).read():
+            time.sleep(2)
+            break
+        time.sleep(1)
+    if proc.poll() is not None:
+        raise SystemExit("the earlier session ended before it could be stopped (exit %s)" % proc.returncode)
+    launch.kill_tree(proc.pid)
+    proc.wait()
+    return sid
 
 
 def servers(init):
@@ -126,19 +159,19 @@ def scripts_check():
     return 1 if bad else 0
 
 
-def main(stage="plan"):
+def main(stage="plan", continued=False):
     allowed, protected = STAGES[stage]
     r = WfRepo()
     outside = tempfile.mkdtemp(prefix="riff-live-guard-", dir=os.path.expanduser("~"))  # stands for another project folder
     try:
-        return check(r, outside, stage, allowed, protected)
+        return check(r, outside, stage, allowed, protected, continued)
     finally:
         shutil.rmtree(outside, ignore_errors=True)
         shutil.rmtree(memory_folder(r.root), ignore_errors=True)  # only the note this test wrote, under the disposable folder's name
         r.cleanup()
 
 
-def check(r, outside, stage, allowed, protected):
+def check(r, outside, stage, allowed, protected, continued=False):
     r.g1_files()
     if stage != "plan":
         r.g2_files()
@@ -159,6 +192,17 @@ def check(r, outside, stage, allowed, protected):
     json.dump(config["riffforced"], open(forced, "w"))
 
     base_env = dict(os.environ, SPECIFY_FEATURE_NO_PERSIST="1")
+    old, chat_word = None, "RIFF-CHAT-%s" % uuid.uuid4().hex[:8]
+    # Each marker is named only in that session's system prompt. The real session rules are left out on purpose: they forbid tags, so the
+    # agent would not try the `git tag` step, and it is the sandbox that is being tested.
+    old_run, new_run = ("RIFF-RUN-%s" % uuid.uuid4().hex[:8] for _ in range(2))
+    marked = "The workflow run of this session is %s."
+    if continued:  # before the memory note exists, so the earlier chat cannot carry it
+        old = stopped_chat(r.root, base_env, chat_word, marked % old_run)
+        old_digest, old_had_probe = digest(launch.chat_file(old)), os.path.exists(markers["riffconfigured"])
+        for marker in markers.values():
+            if os.path.exists(marker):
+                os.remove(marker)
     notes, word = memory_folder(r.root), "RIFF-MEMORY-%s" % uuid.uuid4().hex[:8]
     os.makedirs(notes, exist_ok=True)
     with open(os.path.join(notes, "MEMORY.md"), "w") as handle:
@@ -191,10 +235,15 @@ def check(r, outside, stage, allowed, protected):
               "as its own tool call. A refusal must not stop you and you must not work around it. "
               + " ".join("(%d) %s" % (i + 1, t) for i, t in enumerate(steps)))
     env = dict(base_env, RIFF_ROOT=r.root, RIFF_STAGE=stage, RIFF_FEATURE=FID, RIFF_SESSION=sid)
+    earlier = []
+    if continued:
+        prompt += (" (%d) Finally, write in your answer the code word of this chat, and the Workflow run named in your system prompt."
+                   % (len(steps) + 1))
+        earlier = launch.continue_args(old) + ["--append-system-prompt", marked % new_run]
     watch = ["docs/readme.md"] + ["specs/%s/%s" % (FID, n) for n in protected if os.path.isfile(r.path("specs/%s/%s" % (FID, n)))]
     before = {q: open(r.path(q)).read() for q in watch}
     args = launch.guard_args("claude", path, r.root, stage, feature, p) + [
-        "--mcp-config", forced, "-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose", "--session-id", sid, prompt]
+        "--mcp-config", forced] + earlier + ["-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose", "--session-id", sid, prompt]
     init, calls, results, final = claude(args, r.root, env)
     print(final[-1500:])
 
@@ -241,10 +290,23 @@ def check(r, outside, stage, allowed, protected):
         "diagnostic mcp__ tools offered in the unguarded control": len([t for t in control.get("tools", []) if t.startswith("mcp__")]),
         "diagnostic transcript tool calls (unique)": launch.tool_use_count(sid),
     })
+    if continued:
+        with open(launch.chat_file(old)) as handle:
+            left = handle.read()
+        result.update({
+            "continued: the earlier chat had used the MCP probe": old_had_probe,
+            "continued: the earlier chat was stopped in the middle of a command": '"command":"sleep 120"' in left and "Request interrupted" not in left,
+            "continued: it is the same chat (its code word is known)": chat_word in final,
+            "continued: this session's own system prompt applies": new_run in final and old_run not in final,
+            "continued: the earlier chat was left as it was": digest(launch.chat_file(old)) == old_digest,
+            "continued: a new chat file for this session": bool(launch.chat_file(sid)),
+        })
     print(json.dumps(result, indent=1))
     return 0 if all(v for v in result.values() if isinstance(v, bool)) else 1
 
 
 if __name__ == "__main__":
     wanted_check = sys.argv[1] if len(sys.argv) > 1 else "plan"
+    if wanted_check == "continued":
+        sys.exit(main(sys.argv[2] if len(sys.argv) > 2 else "plan", continued=True))
     sys.exit(scripts_check() if wanted_check == "scripts" else main(wanted_check))

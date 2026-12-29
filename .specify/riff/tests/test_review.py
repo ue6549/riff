@@ -36,7 +36,7 @@ class Once(unittest.TestCase):
         out, code = self.r.run(NEW, [])
         self.assertNotEqual(code, 0)
         self.r.set_modes(clarify="noop")
-        out, code = self.r.run(G1, ["1", "1"])
+        out, code = self.r.run(G1, ["1", "1", "1"])  # continue the crashed chat, then the gates
         self.assertEqual(code, 0, out[-2000:])
         self.assertEqual(self.stages_run(), ["specify", "clarify", "clarify"])
         self.assertIn(SAID, out)
@@ -45,7 +45,7 @@ class Once(unittest.TestCase):
     def test_resuming_after_a_crash_is_not_told_to_fix_the_missing_review(self):
         self.r.set_modes(clarify="crash,noop")
         out, code = self.r.run(NEW, [])
-        out, code = self.r.run(["resume", self.r.runs()[-1]], ["1", "1"])
+        out, code = self.r.run(["resume", self.r.runs()[-1]], ["1", "1", "1"])
         self.assertEqual(code, 0, out[-2000:])
         self.assertNotIn("Fix exactly this", self.r.sessions()[-1]["prompt"])
         self.assertNotIn("Choose [1] fix it now", out)

@@ -2,6 +2,7 @@
 analysis forms made before their sessions."""
 import os
 import time
+import io
 import unittest
 from unittest import mock
 
@@ -103,6 +104,50 @@ class Sessions(Base):
             self.assertIn("never work around it silently", said)
             self.assertIn("Read files with your file-reading tool, not with shell commands such as sed.", said)
             self.assertIn("goes there only if it changed the result or left something unchecked", said)
+
+
+class ContinueQuestion(unittest.TestCase):
+    """Which stopped session is offered, and what each answer does."""
+
+    def setUp(self):
+        self.r = Repo(full=True)
+        self.said = []
+
+    def tearDown(self):
+        self.r.cleanup()
+
+    def record(self, sid, stage, at, stopped=True, feature=FID):
+        scope.save(self.r.root, sid, {"session": sid, "stage": stage, "feature": feature, "started_at": at, "status": "ended",
+                                      "termination": "timeout" if stopped else "exited", "exit_code": 143 if stopped else 0})
+
+    def choose(self, typed, stage="plan", chat="/a/chat"):
+        with mock.patch.object(launch, "chat_file", return_value=chat):
+            ev = launch.choose_continue(self.r.root, stage, FID, self.said.append, io.StringIO(typed))
+        return ev and ev["session"]
+
+    def test_only_the_last_session_of_the_same_stage_and_feature(self):
+        self.record("old-plan", "plan", 1)
+        self.record("tasks", "tasks", 3)
+        self.record("other-feature", "plan", 4, feature="002-other")
+        self.assertEqual(self.choose("1\n"), "old-plan")
+        self.assertIsNone(self.choose("1\n", stage="analyze"))  # a new stage starts fresh, whatever stopped before it
+        self.record("good-plan", "plan", 5, stopped=False)
+        self.said = []
+        self.assertIsNone(self.choose("1\n"))  # the last one ended normally: an earlier stopped one is not offered
+        self.assertEqual(self.said, [])
+
+    def test_the_answers(self):
+        self.record("s", "plan", 1)
+        self.assertEqual(self.choose("yes\n\n1\n"), "s")  # asked again until 1 or 2
+        self.assertIsNone(self.choose("2\n"))
+        self.assertIsNone(self.choose(""))
+        self.said = []
+        self.assertIsNone(self.choose("1\n", chat=None))
+        self.assertIn("no longer exists", "".join(self.said))
+        self.assertNotIn("Choose", "".join(self.said))
+
+    def test_the_old_chat_gets_this_sessions_rules(self):
+        self.assertEqual(launch.continue_args("OLD"), ["--resume", "OLD", "--fork-session", "--system-prompt-snapshot", "off"])
 
 
 class PlanForm(unittest.TestCase):

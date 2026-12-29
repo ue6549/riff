@@ -54,6 +54,7 @@ class WfRepo(Repo):
     def env(self, extra=None, path_prefix=None):
         env = dict(os.environ)
         env["PATH"] = (path_prefix if path_prefix is not None else self.stubdir) + os.pathsep + os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
+        env["CLAUDE_CONFIG_DIR"] = os.path.join(self.stubdir, "config")
         env.update({"STUB_MODES": self.modes, "STUB_LOG": self.log, "STUB_PIDS": self.pids, "TERM": "xterm", "STUB_TESTS_DIR": HERE})
         env.update(extra or {})
         return env

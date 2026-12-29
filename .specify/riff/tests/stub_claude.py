@@ -20,9 +20,17 @@ prompt = args[-1]
 stage, fid, root = os.environ["RIFF_STAGE"], os.environ["RIFF_FEATURE"], os.environ["RIFF_ROOT"]
 modes = dict(line.split("=", 1) for line in open(os.environ["STUB_MODES"]).read().split() if "=" in line)
 mode = modes.get(stage, "good")
+resume = args[args.index("--resume") + 1] if "--resume" in args else ""
+# Chats are kept as Claude Code keeps them (a file per session id), so a test can continue one or take one away.
+chats = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "projects", "stub")
+if resume and (modes.get("chat") == "refused" or not os.path.isfile(os.path.join(chats, resume + ".jsonl"))):
+    print("No conversation found with session ID: " + resume)
+    sys.exit(1)
+os.makedirs(chats, exist_ok=True)
+open(os.path.join(chats, sid + ".jsonl"), "a").close()
 hook_cmd = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
 with open(os.environ["STUB_LOG"], "a") as log:
-    log.write(json.dumps({"stage": stage, "mode": mode, "session": sid, "pid": os.getpid(), "prompt": prompt, "system": args[args.index("--append-system-prompt") + 1], "has_tty": os.isatty(0), "stdout_tty": os.isatty(1)}) + "\n")
+    log.write(json.dumps({"stage": stage, "mode": mode, "session": sid, "pid": os.getpid(), "prompt": prompt, "resume": resume, "flags": [a for a in args[:-1] if a.startswith("--")], "system": args[args.index("--append-system-prompt") + 1], "has_tty": os.isatty(0), "stdout_tty": os.isatty(1)}) + "\n")
 
 
 def nth_call():

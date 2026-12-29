@@ -138,10 +138,11 @@ class WF(unittest.TestCase):
         self.assertIn("claude exited with code 3", out)
         run_id = self.r.runs()[-1]
         self.r.set_modes(specify="good")
-        out, code = self.r.run(["resume", run_id], ["1", "1"])
+        out, code = self.r.run(["resume", run_id], ["2", "1", "1"])  # start fresh from the files
         self.assertEqual(code, 0, out[-1500:])
         self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
         self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "specify", "clarify"])
+        self.assertEqual(self.r.sessions()[1]["resume"], "")
         self.assertEqual(self.r.tags(), ["riff/approval/%s/g1" % FID])
 
     def test_clarify_that_changes_nothing_leaves_a_valid_incomplete_result_and_stops_at_readiness(self):
@@ -265,10 +266,11 @@ class WF(unittest.TestCase):
                 # the engine died, so its run stays "running" and the engine refuses `resume`: the stage is run again on the existing feature
                 out, code = self.r.run(["resume", run_id], [])
                 self.assertIn("Cannot resume", out)
-                out, code = self.r.run(G1, ["1", "1"])
+                out, code = self.r.run(G1, ["2", "1", "1"])  # start fresh from the files
                 self.assertEqual(code, 0, out[-1500:])
                 self.assertEqual(sorted(os.listdir(self.r.path("specs"))), [FID])
                 self.assertEqual([s["stage"] for s in self.r.sessions()], ["specify", "specify", "clarify"])
+                self.assertEqual(self.r.sessions()[1]["resume"], "")
                 self.assertEqual(self.r.tags(), ["riff/approval/%s/g1" % FID])
 
     def test_clarify_killed_midway_keeps_the_spec_and_running_the_stage_again_starts_a_fresh_session(self):
@@ -283,9 +285,10 @@ class WF(unittest.TestCase):
                 self._no_survivors()
                 self.assertEqual(self.r.tags(), [])
                 self.assertEqual(sha(self.r.path("specs/%s/spec.md" % FID)), before)  # nothing restored, nothing lost
-                out, code = self.r.run(G1, ["1", "1"])
+                out, code = self.r.run(G1, ["2", "1", "1"])  # start fresh from the files
                 self.assertEqual(code, 0, out[-1500:])
                 self.assertEqual([s["stage"] for s in self.r.sessions()], ["clarify", "clarify"])
+                self.assertEqual(self.r.sessions()[1]["resume"], "")
                 self.assertEqual(self.r.tags(), ["riff/approval/%s/g1" % FID])
 
     def test_clarify_timeout_then_resume_starts_a_fresh_session(self):
@@ -296,9 +299,9 @@ class WF(unittest.TestCase):
         self.assertIn("terminated", out)
         self._no_survivors()
         run_id = self.r.runs()[-1]
-        out, code = self.r.run(["resume", run_id], ["1", "1"], env={"RIFF_SESSION_TIMEOUT": "60"})
+        out, code = self.r.run(["resume", run_id], ["2", "1", "1"], env={"RIFF_SESSION_TIMEOUT": "60"})
         self.assertEqual(code, 0, out[-1500:])
-        self.assertEqual([s["stage"] for s in self.r.sessions()], ["clarify", "clarify"])
+        self.assertEqual([(s["stage"], bool(s["resume"])) for s in self.r.sessions()], [("clarify", False), ("clarify", False)])
 
     def test_pause_then_resume_rechecks_instead_of_trusting_earlier_steps(self):
         self.r.g1_files()
