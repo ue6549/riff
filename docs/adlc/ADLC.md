@@ -78,7 +78,7 @@ G2 uses the three planning outcomes below as its *Readiness result*. There is no
 |---|---|---|
 | `BLOCKED — REQUIREMENTS CLARIFICATION` | A requirements problem stops a reliable design. The investigation and draft files are kept. | At least one `RF-nn` is OPEN, and every OPEN RF forces this outcome. |
 | `DRAFT — NEEDS REVIEW` | Design and test plan exist, but a consequential decision needs a human, the verification plan is incomplete, or a blocking technical question remains. | No OPEN RF. |
-| `READY FOR G2 REVIEW` | Design and test plan are complete and every consequential decision is resolved. | No OPEN RF, no OPEN human decision, *Open blockers* says `none`, every requirement traced and covered, no test marked PASSED without an execution log entry. |
+| `READY FOR G2 REVIEW` | Design and test plan are complete and every consequential decision is resolved. | No OPEN RF, no OPEN human decision, *Open blockers* says `none`, every requirement traced and covered, no test marked PASSED without an entry under Baseline runs, or later in the test report. |
 
 Only `READY FOR G2 REVIEW` can reach the checkpoint and approval gates. The G2 stage stops on BLOCKED and DRAFT and prints the next action.
 
